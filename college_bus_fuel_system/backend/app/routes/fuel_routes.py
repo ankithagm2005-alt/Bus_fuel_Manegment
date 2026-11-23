@@ -1,7 +1,9 @@
 import uuid
 from datetime import datetime
+import imagehash
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required
+from config import Config
 from app.models.fuel_record import FuelRecord
 from app.models.bus import Bus
 from app.extensions import db
@@ -35,6 +37,36 @@ def scan_receipt():
 
     ocr_result = scan_receipt_image(saved_file['filepath'])
 
+    # Immediate Duplicate Receipt Screening
+    bill_hash = saved_file.get('image_hash')
+    duplicate_info = None
+    if bill_hash:
+        try:
+            current_ihash = imagehash.hex_to_hash(bill_hash)
+            threshold = Config.IMAGE_HASH_HAMMING_THRESHOLD
+            past_records = FuelRecord.query.filter(FuelRecord.bill_image_hash.isnot(None)).order_by(FuelRecord.created_at.desc()).limit(200).all()
+            for rec in past_records:
+                if rec.bill_image_hash:
+                    try:
+                        past_ihash = imagehash.hex_to_hash(rec.bill_image_hash)
+                        distance = current_ihash - past_ihash
+                        if distance <= threshold:
+                            bus_num = rec.bus.bus_number if rec.bus else f"Bus #{rec.bus_id}"
+                            date_str = rec.bill_date.strftime('%d %b %Y') if rec.bill_date else 'earlier'
+                            duplicate_info = {
+                                'is_duplicate': True,
+                                'matched_reference': rec.reference_code,
+                                'matched_date': date_str,
+                                'matched_bus': bus_num,
+                                'matched_cost': float(rec.total_cost) if rec.total_cost else 0.0,
+                                'warning': f"⚠️ Duplicate Bill Detected: This receipt image was already submitted for {bus_num} under Reference #{rec.reference_code} on {date_str} (Amount: ₹{rec.total_cost})."
+                            }
+                            break
+                    except Exception:
+                        continue
+        except Exception:
+            pass
+
     return jsonify({
         'message': 'Receipt uploaded and scanned.',
         'bill_image_filename': saved_file['filename'],
@@ -42,7 +74,9 @@ def scan_receipt():
         'ocr_extracted_data': ocr_result.get('extracted_data', {}),
         'ocr_confidence_score': ocr_result.get('confidence_score', 0.0),
         'ocr_status': ocr_result.get('ocr_status', 'MANUAL_FALLBACK'),
-        'ocr_message': ocr_result.get('message', '')
+        'ocr_message': ocr_result.get('message', ''),
+        'is_duplicate': bool(duplicate_info),
+        'duplicate_info': duplicate_info
     }), 200
 
 @fuel_bp.route('/submit', methods=['POST'])
@@ -105,6 +139,17 @@ def submit_fuel_entry():
         bill_image_hash=bill_image_hash,
         bill_date=bill_date
     )
+
+    # Reject duplicate submissions
+    if dup_result.get('is_duplicate_suspected') and not data.get('force_duplicate'):
+        matched_rec = FuelRecord.query.get(dup_result.get('matched_record_id')) if dup_result.get('matched_record_id') else None
+        ref = matched_rec.reference_code if matched_rec else 'existing record'
+        bus_num = matched_rec.bus.bus_number if matched_rec and matched_rec.bus else f"Bus #{bus_id}"
+        return jsonify({
+            'error': f'Duplicate Bill Rejected: This receipt has already been submitted for {bus_num} under Reference #{ref}. Duplicate bill submissions are not permitted.',
+            'is_duplicate': True,
+            'details': [dup_result.get('warning_details')]
+        }), 409
 
     # Check for odometer regression warnings
     odo_warnings = check_odometer_warnings(bus, odometer_reading)

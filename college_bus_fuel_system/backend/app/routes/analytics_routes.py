@@ -6,7 +6,6 @@ from sqlalchemy import func
 from app.models.fuel_record import FuelRecord
 from app.models.bus import Bus
 from app.models.user import User
-from app.models.mileage import MileageComputation
 from app.utils.auth_helpers import role_required
 
 analytics_bp = Blueprint('analytics', __name__, url_prefix='/api/analytics')
@@ -75,13 +74,11 @@ def get_analytics_overview():
         }
 
     # 4. Average Reliable Fleet Diesel Mileage (Sequence-verified heavy bus window: 2.0 - 9.0 km/L)
-    avg_reliable_kmpl = MileageComputation.query.join(
-        FuelRecord, MileageComputation.fuel_record_id == FuelRecord.id
-    ).filter(
+    avg_reliable_kmpl = FuelRecord.query.filter(
         FuelRecord.status == 'APPROVED',
         FuelRecord.fuel_type == 'DIESEL',
-        MileageComputation.is_statistically_reliable == True
-    ).with_entities(func.avg(MileageComputation.calculated_kmpl)).scalar()
+        FuelRecord.is_mileage_reliable == True
+    ).with_entities(func.avg(FuelRecord.calculated_kmpl)).scalar()
 
     # 5. Bus-Wise Efficiency & Diesel Consumption (Dynamic)
     buses = Bus.query.order_by(Bus.id.asc()).all()
@@ -100,13 +97,11 @@ def get_analytics_overview():
             fuel_type='DIESEL'
         ).with_entities(func.sum(FuelRecord.total_cost)).scalar() or 0.0
 
-        reliable_logs = MileageComputation.query.join(
-            FuelRecord, MileageComputation.fuel_record_id == FuelRecord.id
-        ).filter(
-            MileageComputation.bus_id == bus.id,
+        reliable_logs = FuelRecord.query.filter(
+            FuelRecord.bus_id == bus.id,
             FuelRecord.status == 'APPROVED',
             FuelRecord.fuel_type == 'DIESEL',
-            MileageComputation.is_statistically_reliable == True
+            FuelRecord.is_mileage_reliable == True
         ).all()
 
         if reliable_logs:
@@ -130,6 +125,10 @@ def get_analytics_overview():
     recent_recs = FuelRecord.query.order_by(FuelRecord.bill_date.desc(), FuelRecord.id.desc()).limit(5).all()
     recent_submissions = [r.to_dict() for r in recent_recs]
 
+    # 7. Flagged Duplicate Submissions Preview
+    duplicate_recs = FuelRecord.query.filter_by(duplicate_flag=True).order_by(FuelRecord.created_at.desc()).limit(10).all()
+    duplicate_records = [r.to_dict() for r in duplicate_recs]
+
     return jsonify({
         'total_spend': float(round(approved_diesel_spend, 2)),
         'total_diesel_spend': float(round(approved_diesel_spend, 2)),
@@ -141,6 +140,7 @@ def get_analytics_overview():
         'pending_approvals': pending_count,
         'pending_spend': float(round(pending_spend, 2)),
         'duplicate_warnings': duplicate_count,
+        'duplicate_records': duplicate_records,
         'active_buses': active_diesel_buses,
         'active_diesel_buses': active_diesel_buses,
         'total_buses': total_buses,
@@ -239,18 +239,16 @@ def get_bus_efficiency():
         ).with_entities(func.sum(FuelRecord.total_cost)).scalar() or 0.0
 
         # Reliable mileage computations (Diesel only)
-        reliable_logs = MileageComputation.query.join(
-            FuelRecord, MileageComputation.fuel_record_id == FuelRecord.id
-        ).filter(
-            MileageComputation.bus_id == bus.id,
+        reliable_logs = FuelRecord.query.filter(
+            FuelRecord.bus_id == bus.id,
             FuelRecord.status == 'APPROVED',
             FuelRecord.fuel_type == 'DIESEL',
-            MileageComputation.is_statistically_reliable == True
+            FuelRecord.is_mileage_reliable == True
         ).all()
 
         if reliable_logs:
             avg_kmpl = round(sum(float(l.calculated_kmpl) for l in reliable_logs) / len(reliable_logs), 2)
-            total_dist = round(sum(float(l.distance_travelled_km) for l in reliable_logs), 2)
+            total_dist = round(sum(float(l.distance_travelled_km) for l in reliable_logs if l.distance_travelled_km is not None), 2)
         else:
             avg_kmpl = None
             total_dist = 0.0
@@ -317,14 +315,20 @@ def get_periodic_report():
                 FuelRecord.bill_date < day_end
             ).all()
             appr = [r for r in day_recs if r.status == 'APPROVED']
+            tot_cost = round(sum(float(r.total_cost) for r in day_recs), 2)
+            appr_cost = round(sum(float(r.total_cost) for r in appr), 2)
+            tot_lit = round(sum(float(r.fuel_litres) for r in day_recs), 2)
+            appr_lit = round(sum(float(r.fuel_litres) for r in appr), 2)
             time_series.append({
                 'label': day_start.strftime('%a, %b %d'),
                 'short_label': day_start.strftime('%a %d'),
                 'date': day_start.strftime('%Y-%m-%d'),
-                'total_cost': round(sum(float(r.total_cost) for r in day_recs), 2),
-                'approved_cost': round(sum(float(r.total_cost) for r in appr), 2),
-                'fuel_litres': round(sum(float(r.fuel_litres) for r in day_recs), 2),
-                'approved_litres': round(sum(float(r.fuel_litres) for r in appr), 2),
+                'spend': appr_cost if appr_cost > 0 else tot_cost,
+                'litres': appr_lit if appr_lit > 0 else tot_lit,
+                'total_cost': tot_cost,
+                'approved_cost': appr_cost,
+                'fuel_litres': tot_lit,
+                'approved_litres': appr_lit,
                 'requests_count': len(day_recs)
             })
 
@@ -362,14 +366,20 @@ def get_periodic_report():
                 FuelRecord.bill_date <= w_end
             ).all()
             appr = [r for r in w_recs if r.status == 'APPROVED']
+            tot_cost = round(sum(float(r.total_cost) for r in w_recs), 2)
+            appr_cost = round(sum(float(r.total_cost) for r in appr), 2)
+            tot_lit = round(sum(float(r.fuel_litres) for r in w_recs), 2)
+            appr_lit = round(sum(float(r.fuel_litres) for r in appr), 2)
             time_series.append({
                 'label': f"{w_title} ({m}/{s_day} - {m}/{e_day})",
                 'short_label': f"{w_title} ({s_day} - {e_day})",
                 'date': f"{y}-{m:02d}-{s_day:02d}",
-                'total_cost': round(sum(float(r.total_cost) for r in w_recs), 2),
-                'approved_cost': round(sum(float(r.total_cost) for r in appr), 2),
-                'fuel_litres': round(sum(float(r.fuel_litres) for r in w_recs), 2),
-                'approved_litres': round(sum(float(r.fuel_litres) for r in appr), 2),
+                'spend': appr_cost if appr_cost > 0 else tot_cost,
+                'litres': appr_lit if appr_lit > 0 else tot_lit,
+                'total_cost': tot_cost,
+                'approved_cost': appr_cost,
+                'fuel_litres': tot_lit,
+                'approved_litres': appr_lit,
                 'requests_count': len(w_recs)
             })
 
@@ -389,14 +399,20 @@ def get_periodic_report():
                 FuelRecord.bill_date <= m_end
             ).all()
             appr = [r for r in m_recs if r.status == 'APPROVED']
+            tot_cost = round(sum(float(r.total_cost) for r in m_recs), 2)
+            appr_cost = round(sum(float(r.total_cost) for r in appr), 2)
+            tot_lit = round(sum(float(r.fuel_litres) for r in m_recs), 2)
+            appr_lit = round(sum(float(r.fuel_litres) for r in appr), 2)
             time_series.append({
                 'label': calendar.month_name[m],
                 'short_label': calendar.month_abbr[m],
                 'date': f"{y}-{m:02d}",
-                'total_cost': round(sum(float(r.total_cost) for r in m_recs), 2),
-                'approved_cost': round(sum(float(r.total_cost) for r in appr), 2),
-                'fuel_litres': round(sum(float(r.fuel_litres) for r in m_recs), 2),
-                'approved_litres': round(sum(float(r.fuel_litres) for r in appr), 2),
+                'spend': appr_cost if appr_cost > 0 else tot_cost,
+                'litres': appr_lit if appr_lit > 0 else tot_lit,
+                'total_cost': tot_cost,
+                'approved_cost': appr_cost,
+                'fuel_litres': tot_lit,
+                'approved_litres': appr_lit,
                 'requests_count': len(m_recs)
             })
 
@@ -585,6 +601,7 @@ def get_periodic_report():
             'total_litres': round(b_data['total_litres'], 2),
             'approved_litres': round(b_data['approved_litres'], 2),
             'total_cost': round(b_data['total_cost'], 2),
+            'total_spend': round(b_data['total_cost'], 2),
             'approved_cost': round(b_data['approved_cost'], 2),
             'requests_count': b_data['requests_count'],
             'approved_count': b_data['approved_count'],

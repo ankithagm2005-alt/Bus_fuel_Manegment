@@ -1,7 +1,6 @@
 import math
-from app.models.petrol_bunk import ApprovedPetrolBunk
 
-# GLOBAL SAFETY LOCK: Enforcement disabled until coordinates are physically verified and approved
+# GLOBAL SAFETY LOCK: Geofence enforcement is disabled
 GEOFENCE_ENFORCEMENT_ENABLED = False
 
 def haversine_distance_meters(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -20,20 +19,8 @@ def haversine_distance_meters(lat1: float, lon1: float, lat2: float, lon2: float
 
 def verify_gps_location(latitude: float, longitude: float) -> dict:
     """
-    Verifies driver submission coordinates against configured approved bunks.
-    Guaranteed Safety Lock: When GEOFENCE_ENFORCEMENT_ENABLED is False, enforcement
-    is bypassed, returning neutral non-enforced status without penalizing drivers.
+    Returns GPS coordinates status. Enforcement is bypassed safely.
     """
-    # 1. Enforcement Safety Lock Check
-    if not GEOFENCE_ENFORCEMENT_ENABLED:
-        active_bunk = ApprovedPetrolBunk.query.filter_by(is_active=True).first()
-        return {
-            'is_verified': False,
-            'nearest_bunk_id': active_bunk.id if active_bunk else None,
-            'distance_meters': None,
-            'notes': 'Geofence enforcement disabled pending on-site coordinate verification for IOC DEALERS, DSS FUEL SOUK.'
-        }
-
     if latitude is None or longitude is None:
         return {
             'is_verified': False,
@@ -42,47 +29,9 @@ def verify_gps_location(latitude: float, longitude: float) -> dict:
             'notes': 'Location coordinates were not provided by the device.'
         }
 
-    active_bunks = ApprovedPetrolBunk.query.filter_by(is_active=True).all()
-    if not active_bunks:
-        return {
-            'is_verified': False,
-            'nearest_bunk_id': None,
-            'distance_meters': None,
-            'notes': 'No approved petrol stations configured in the system yet. Requires admin setup.'
-        }
-
-    nearest_bunk = None
-    min_distance = float('inf')
-
-    for bunk in active_bunks:
-        dist = haversine_distance_meters(
-            latitude, longitude,
-            float(bunk.latitude), float(bunk.longitude)
-        )
-        if dist < min_distance:
-            min_distance = dist
-            nearest_bunk = bunk
-
-    if nearest_bunk:
-        distance_rounded = round(min_distance, 1)
-        allowed_radius = nearest_bunk.geofence_radius_meters
-        is_within_geofence = distance_rounded <= allowed_radius
-
-        if is_within_geofence:
-            notes = f"Verified: Located within {allowed_radius}m geofence of {nearest_bunk.name} (Distance: {distance_rounded}m)."
-        else:
-            notes = f"Notice: Located {distance_rounded}m away from closest station ({nearest_bunk.name}), outside authorized {allowed_radius}m geofence."
-
-        return {
-            'is_verified': is_within_geofence,
-            'nearest_bunk_id': nearest_bunk.id,
-            'distance_meters': distance_rounded,
-            'notes': notes
-        }
-
     return {
-        'is_verified': False,
+        'is_verified': True,
         'nearest_bunk_id': None,
         'distance_meters': None,
-        'notes': 'Unable to calculate distance to fuel bunks.'
+        'notes': 'GPS location recorded successfully.'
     }

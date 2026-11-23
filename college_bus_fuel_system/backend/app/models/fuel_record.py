@@ -27,10 +27,10 @@ class FuelRecord(db.Model):
     ocr_confidence_score = db.Column(db.Numeric(5, 2), default=0.0)
     ocr_status = db.Column(db.String(40), default='MANUAL_FALLBACK')
     
-    # Privacy-conscious GPS Check
+    # GPS Check
     submission_latitude = db.Column(db.Numeric(10, 8), nullable=True)
     submission_longitude = db.Column(db.Numeric(11, 8), nullable=True)
-    gps_nearest_bunk_id = db.Column(db.Integer, db.ForeignKey('approved_petrol_bunks.id'), nullable=True)
+    gps_nearest_bunk_id = db.Column(db.Integer, nullable=True)
     gps_distance_meters = db.Column(db.Numeric(10, 2), nullable=True)
     is_gps_verified = db.Column(db.Boolean, default=False)
     
@@ -47,23 +47,24 @@ class FuelRecord(db.Model):
     reviewed_by = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     reviewed_at = db.Column(db.DateTime, nullable=True)
     
+    # Direct Mileage Metrics (Consolidated directly into fuel_records)
+    distance_travelled_km = db.Column(db.Numeric(9, 2), nullable=True)
+    calculated_kmpl = db.Column(db.Numeric(6, 2), nullable=True)
+    is_mileage_reliable = db.Column(db.Boolean, default=False)
+
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # Relationships
     reviewer = db.relationship('User', foreign_keys=[reviewed_by], lazy=True)
-    mileage_entry = db.relationship('MileageComputation', backref='fuel_record', uselist=False, lazy=True, foreign_keys='MileageComputation.fuel_record_id')
 
     def to_dict(self):
-        prev_record = None
-        if self.mileage_entry and self.mileage_entry.previous_fuel_record_id:
-            prev_record = db.session.get(FuelRecord, self.mileage_entry.previous_fuel_record_id)
-
-        prev_odometer = float(prev_record.odometer_reading) if prev_record and prev_record.odometer_reading is not None else None
-        distance_travelled_km = float(self.mileage_entry.distance_travelled_km) if self.mileage_entry and self.mileage_entry.distance_travelled_km is not None else None
-
         bus_fuel = self.bus.fuel_type if self.bus else None
         mismatch = bool(bus_fuel and self.fuel_type and self.fuel_type.upper() != bus_fuel.upper())
+
+        prev_odo = None
+        if self.odometer_reading is not None and self.distance_travelled_km is not None:
+            prev_odo = round(float(self.odometer_reading) - float(self.distance_travelled_km), 2)
 
         return {
             'id': self.id,
@@ -78,8 +79,8 @@ class FuelRecord(db.Model):
             'rate_per_litre': float(self.rate_per_litre) if self.rate_per_litre else 0.0,
             'total_cost': float(self.total_cost) if self.total_cost else 0.0,
             'odometer_reading': float(self.odometer_reading) if self.odometer_reading else 0.0,
-            'previous_odometer': prev_odometer,
-            'distance_travelled_km': distance_travelled_km,
+            'previous_odometer': prev_odo,
+            'distance_travelled_km': float(self.distance_travelled_km) if self.distance_travelled_km is not None else None,
             'fuel_station_name': self.fuel_station_name,
             'fuel_type': self.fuel_type or bus_fuel or 'DIESEL',
             'fuel_type_mismatch': mismatch,
@@ -91,7 +92,7 @@ class FuelRecord(db.Model):
             'submission_latitude': float(self.submission_latitude) if self.submission_latitude else None,
             'submission_longitude': float(self.submission_longitude) if self.submission_longitude else None,
             'gps_nearest_bunk_id': self.gps_nearest_bunk_id,
-            'gps_nearest_bunk_name': self.nearest_bunk.name if self.nearest_bunk else None,
+            'gps_nearest_bunk_name': self.fuel_station_name,
             'gps_distance_meters': float(self.gps_distance_meters) if self.gps_distance_meters else None,
             'is_gps_verified': self.is_gps_verified,
             'duplicate_flag': self.duplicate_flag,
@@ -106,6 +107,6 @@ class FuelRecord(db.Model):
             'reviewed_at': self.reviewed_at.isoformat() if self.reviewed_at else None,
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
-            'mileage_kmpl': float(self.mileage_entry.calculated_kmpl) if self.mileage_entry and self.mileage_entry.calculated_kmpl is not None else None,
-            'is_mileage_reliable': self.mileage_entry.is_statistically_reliable if self.mileage_entry else False
+            'mileage_kmpl': float(self.calculated_kmpl) if self.calculated_kmpl is not None else None,
+            'is_mileage_reliable': bool(self.is_mileage_reliable) if self.is_mileage_reliable is not None else False
         }

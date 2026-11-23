@@ -1,8 +1,12 @@
 @echo off
-title College Bus Fuel Management - Backend REST API
-echo ========================================================
-echo  Starting College Bus Fuel Backend REST API (Port 5000)
-echo ========================================================
+title GM University - Fleet & Fuel Management (Unified Port 5000)
+echo ======================================================================
+echo  GM University - Bus Fleet & Fuel Portal (All-In-One Port 5000)
+echo ======================================================================
+echo  * Admin / VC Web Portal: http://localhost:5000/
+echo  * Driver Mobile Web App: http://localhost:5000/driver/
+echo  * Backend REST API:      http://localhost:5000/api/
+echo ======================================================================
 cd /d "%~dp0backend"
 if exist "venv\Scripts\activate.bat" (
     call "venv\Scripts\activate.bat"

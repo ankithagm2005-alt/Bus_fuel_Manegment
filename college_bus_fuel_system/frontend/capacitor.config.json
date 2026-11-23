@@ -1,0 +1,14 @@
+{
+  "appId": "in.ac.gmu.busfuel",
+  "appName": "GMU Bus Fuel",
+  "webDir": "dist",
+  "server": {
+    "cleartext": true,
+    "androidScheme": "http"
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": true
+  }
+}

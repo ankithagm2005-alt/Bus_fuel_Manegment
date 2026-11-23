@@ -104,7 +104,7 @@ const ApprovedBunks = () => {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">Approved Fuel Stations (Geofencing)</h2>
+          <h2 className="text-lg sm:text-xl font-bold text-slate-900">Approved Fuel Stations (Geofencing)</h2>
           <p className="text-xs text-slate-500 mt-0.5">
             Configure authoritative petrol bunks, coordinates, and geofence radii for GPS verification
           </p>
@@ -112,13 +112,14 @@ const ApprovedBunks = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={fetchBunks}
-            className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+            className="p-2.5 sm:p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold min-h-[40px] sm:min-h-0 flex items-center justify-center"
+            title="Refresh Stations"
           >
             <RefreshCw className="w-4 h-4" />
           </button>
           <button
             onClick={openAddModal}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition"
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition min-h-[40px] sm:min-h-0"
           >
             <Plus className="w-4 h-4" />
             <span>Add Fuel Station</span>
@@ -126,7 +127,7 @@ const ApprovedBunks = () => {
         </div>
       </div>
 
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 text-xs text-blue-900 flex items-start gap-3">
+      <div className="bg-blue-50 border border-blue-200 rounded-xl p-3.5 sm:p-4 text-xs text-blue-900 flex items-start gap-3">
         <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
         <div className="leading-relaxed">
           <strong>Institutional Governance Note:</strong> Only enter authentic petrol stations authorized by the college administration. These locations serve strictly as geofenced coordinates for automated distance checks against driver submissions. Petrol bunk attendants have no logins or access accounts.
@@ -146,9 +147,10 @@ const ApprovedBunks = () => {
         </div>
       )}
 
-      {/* Stations Table */}
+      {/* Stations Table (Desktop) & Cards (Mobile) */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Desktop Table View */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] font-bold">
@@ -222,12 +224,81 @@ const ApprovedBunks = () => {
             </tbody>
           </table>
         </div>
+
+        {/* Mobile Cards View */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {loading ? (
+            <div className="p-8 text-center text-xs text-slate-400">
+              Loading approved stations...
+            </div>
+          ) : bunks.length === 0 ? (
+            <div className="p-8 text-center text-xs text-slate-400">
+              No approved petrol stations configured yet. Click "Add Fuel Station" above to configure your college's authorized bunks.
+            </div>
+          ) : (
+            bunks.map((b) => (
+              <div key={b.id} className="p-4 space-y-3 hover:bg-slate-50/50 transition">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <MapPin className="w-4 h-4 text-blue-600 shrink-0" />
+                    <span className="font-bold text-slate-900 text-sm truncate">{b.name}</span>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                    b.is_active
+                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      : 'bg-slate-100 text-slate-500'
+                  }`}>
+                    {b.is_active ? 'Active' : 'Inactive'}
+                  </span>
+                </div>
+
+                {b.address && (
+                  <p className="text-xs text-slate-600">{b.address}</p>
+                )}
+
+                <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100 font-mono">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block font-sans">Coordinates</span>
+                    <span className="text-slate-800 text-[11px] truncate block">
+                      {b.latitude.toFixed(5)}, {b.longitude.toFixed(5)}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 block font-sans">Geofence Radius</span>
+                    <span className="text-slate-800 font-semibold text-[11px] block">
+                      {b.geofence_radius_meters}m
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-50">
+                  <button
+                    onClick={() => openEditModal(b)}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold min-h-[36px]"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+                  {b.is_active && (
+                    <button
+                      onClick={() => handleDeactivate(b.id, b.name)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-semibold min-h-[36px]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Deactivate</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
       </div>
 
       {/* Modal: Add/Edit Bunk */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h4 className="font-bold text-slate-900 text-base">
               {editingBunk ? `Edit Station: ${editingBunk.name}` : 'Configure Approved Petrol Station'}
             </h4>

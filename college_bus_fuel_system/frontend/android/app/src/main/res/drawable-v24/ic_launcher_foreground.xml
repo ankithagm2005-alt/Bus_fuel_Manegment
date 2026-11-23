@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer Gold Crest Circle -->
+    <path
+        android:fillColor="#D8B15A"
+        android:pathData="M54,16 C33,16 16,33 16,54 C16,75 33,92 54,92 C75,92 92,75 92,54 C92,33 75,16 54,16 Z M54,20 C72.8,20 88,35.2 88,54 C88,72.8 72.8,88 54,88 C35.2,88 20,72.8 20,54 C20,35.2 35.2,20 54,20 Z" />
+    
+    <!-- Bus body in Gold -->
+    <path
+        android:fillColor="#D8B15A"
+        android:pathData="M35,35 C35,32.8 36.8,31 39,31 L69,31 C71.2,31 73,32.8 73,35 L73,65 C73,66.1 72.1,67 71,67 L71,71 C71,72.1 70.1,73 69,73 L66,73 C64.9,73 64,72.1 64,71 L64,67 L44,67 L44,71 C44,72.1 43.1,73 42,73 L39,73 C37.9,73 37,72.1 37,71 L37,67 C35.9,67 35,66.1 35,65 Z" />
+    
+    <!-- Windshield cutout (Maroon) -->
+    <path
+        android:fillColor="#541019"
+        android:pathData="M39,36 L69,36 L69,49 L39,49 Z" />
+    
+    <!-- Headlights & Grill -->
+    <path
+        android:fillColor="#541019"
+        android:pathData="M41,58 C39.9,58 39,57.1 39,56 C39,54.9 39.9,54 41,54 C42.1,54 43,54.9 43,56 C43,57.1 42.1,58 41,58 Z M67,58 C65.9,58 65,57.1 65,56 C65,54.9 65.9,54 67,54 C68.1,54 69,54.9 69,56 C69,57.1 68.1,58 67,58 Z M47,58 L61,58 L61,60 L47,60 Z" />
+</vector>

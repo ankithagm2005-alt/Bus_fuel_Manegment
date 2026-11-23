@@ -20,6 +20,11 @@ venv.bak/
 .coverage
 htmlcov/
 
+# Built application files
+*.apk
+*.aar
+*.aab
+
 # Databases, backups, and verification artifacts
 *.sql
 *.db

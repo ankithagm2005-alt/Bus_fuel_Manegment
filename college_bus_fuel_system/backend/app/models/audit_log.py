@@ -7,8 +7,8 @@ class AuditLog(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     actor_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=True)
     actor_role = db.Column(db.String(30), nullable=False)
-    action = db.Column(db.String(60), nullable=False, index=True) # e.g. SUBMIT_FUEL, APPROVE, REJECT, REQUEST_CORRECTION, RESUBMIT
-    entity_type = db.Column(db.String(40), nullable=False) # FUEL_RECORD, BUS, USER, SYSTEM
+    action = db.Column(db.String(60), nullable=False, index=True)
+    entity_type = db.Column(db.String(40), nullable=False)
     entity_id = db.Column(db.Integer, nullable=False, index=True)
     previous_state = db.Column(db.JSON, nullable=True)
     new_state = db.Column(db.JSON, nullable=True)

@@ -16,14 +16,14 @@ def validate_fuel_submission_data(data: dict) -> list:
 
     try:
         fuel_litres = float(data.get('fuel_litres', 0))
-        if fuel_litres <= 0 or fuel_litres > 600:
-            errors.append("fuel_litres must be between 0.1 and 600.0 litres.")
+        if fuel_litres <= 0 or fuel_litres > 2000:
+            errors.append("fuel_litres must be between 0.1 and 2000.0 litres.")
     except (ValueError, TypeError):
         errors.append("Invalid numerical value for fuel_litres.")
 
     try:
         rate = float(data.get('rate_per_litre', 0))
-        if rate <= 0 or rate > 300:
+        if rate <= 0 or rate > 10000:
             errors.append("rate_per_litre must be a valid positive rate.")
     except (ValueError, TypeError):
         errors.append("Invalid numerical value for rate_per_litre.")

@@ -5,7 +5,7 @@ class ApiConfig {
   // Configurable base URL
   static String get baseUrl {
     if (kIsWeb) {
-      return 'http://127.0.0.1:5000/api';
+      return '${Uri.base.origin}/api';
     }
     try {
       if (Platform.isAndroid) {

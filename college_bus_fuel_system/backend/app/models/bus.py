@@ -18,7 +18,6 @@ class Bus(db.Model):
 
     # Relationships
     fuel_records = db.relationship('FuelRecord', backref='bus', lazy=True, foreign_keys='FuelRecord.bus_id')
-    mileage_logs = db.relationship('MileageComputation', backref='bus', lazy=True, foreign_keys='MileageComputation.bus_id')
 
     def to_dict(self):
         return {

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/client';
-import { Bus as BusIcon, Plus, Edit2, CheckCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import { Bus as BusIcon, Plus, Edit2, CheckCircle, AlertCircle, RefreshCw, User, Gauge } from 'lucide-react';
 
 const FleetManagement = () => {
   const [buses, setBuses] = useState([]);
@@ -99,31 +99,37 @@ const FleetManagement = () => {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+    <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">College Bus Fleet Directory</h2>
+          <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 font-serif">
+            College Bus Fleet Inventory
+          </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Manage transport buses, tank capacities, odometers, and driver assignments
+            Configure buses, monitor fuel tank ratings, and manage permanent driver assignments
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-start sm:self-auto w-full sm:w-auto">
           <button
             onClick={fetchData}
-            className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold"
+            disabled={loading}
+            className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-sm transition active:scale-[0.98]"
+            title="Refresh Fleet"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <button
             onClick={openAddModal}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition"
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-[#541019] hover:bg-[#68131f] text-white text-xs font-bold shadow-sm transition active:scale-[0.98]"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 text-[#d8b15a]" />
             <span>Add Vehicle</span>
           </button>
         </div>
       </div>
 
+      {/* Notifications */}
       {errorMsg && (
         <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700 flex items-center gap-2">
           <AlertCircle className="w-4 h-4 shrink-0" />
@@ -137,14 +143,86 @@ const FleetManagement = () => {
         </div>
       )}
 
-      {/* Fleet Table */}
+      {/* Fleet Register Container */}
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+        {/* Mobile View (< 768px) */}
+        <div className="block md:hidden divide-y divide-slate-100">
+          {loading ? (
+            <div className="text-center py-10 text-xs text-slate-500">
+              Loading bus fleet...
+            </div>
+          ) : buses.length === 0 ? (
+            <div className="text-center py-10 text-xs text-slate-400 p-4">
+              No buses configured. Tap "Add Vehicle" above.
+            </div>
+          ) : (
+            buses.map((bus) => (
+              <div key={bus.id} className="p-3.5 space-y-2.5 hover:bg-slate-50/70 transition">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-[#541019]/10 text-[#541019] flex items-center justify-center">
+                      <BusIcon className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <span className="font-bold text-slate-900 text-sm block">{bus.bus_number}</span>
+                      <span className="text-[10px] text-slate-500 font-mono">{bus.registration_number}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                      bus.status === 'ACTIVE'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      {bus.status}
+                    </span>
+                    <button
+                      onClick={() => openEditModal(bus)}
+                      className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600"
+                      title="Edit Vehicle"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block font-semibold">Assigned Driver</span>
+                    <span className="font-bold text-slate-800 block truncate">
+                      {bus.assigned_driver_name || <span className="text-slate-400 italic font-normal">Unassigned</span>}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 block font-semibold">Tank / Fuel</span>
+                    <span className="font-medium text-slate-700 block">
+                      {bus.fuel_tank_capacity} L ({bus.fuel_type})
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between text-xs text-slate-500 font-mono px-1">
+                  <span className="flex items-center gap-1">
+                    <Gauge className="w-3.5 h-3.5 text-slate-400" />
+                    <span>Current Odometer:</span>
+                  </span>
+                  <span className="font-bold text-slate-900">
+                    {bus.current_odometer.toLocaleString()} km
+                  </span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table (>= 768px) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase text-[11px] font-bold">
-                <th className="py-3 px-4">Bus #</th>
-                <th className="py-3 px-4">Registration</th>
+                <th className="py-3 px-4">Bus Label</th>
+                <th className="py-3 px-4">Registration #</th>
                 <th className="py-3 px-4">Model & Fuel</th>
                 <th className="py-3 px-4">Tank Capacity</th>
                 <th className="py-3 px-4">Odometer</th>
@@ -201,6 +279,7 @@ const FleetManagement = () => {
                       <button
                         onClick={() => openEditModal(bus)}
                         className="p-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 transition"
+                        title="Edit Bus"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
                       </button>
@@ -215,9 +294,9 @@ const FleetManagement = () => {
 
       {/* Modal: Add/Edit Bus */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <h4 className="font-bold text-slate-900 text-base">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+            <h4 className="font-bold text-slate-900 text-base font-serif">
               {editingBus ? `Edit Bus: ${editingBus.bus_number}` : 'Register New College Bus'}
             </h4>
 
@@ -230,7 +309,7 @@ const FleetManagement = () => {
                   placeholder="e.g., Bus #04"
                   value={formData.bus_number}
                   onChange={(e) => setFormData({ ...formData, bus_number: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#541019] focus:outline-none"
                 />
               </div>
 
@@ -242,44 +321,20 @@ const FleetManagement = () => {
                   placeholder="e.g., KA-01-AB-1234"
                   value={formData.registration_number}
                   onChange={(e) => setFormData({ ...formData, registration_number: e.target.value.toUpperCase() })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:outline-none font-mono"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#541019] focus:outline-none font-mono"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Model Name</label>
-                  <input
-                    type="text"
-                    placeholder="e.g., Tata Starbus"
-                    value={formData.model_name}
-                    onChange={(e) => setFormData({ ...formData, model_name: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Fuel Type</label>
-                  <select
-                    value={formData.fuel_type}
-                    onChange={(e) => setFormData({ ...formData, fuel_type: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-slate-50 text-slate-700 focus:ring-2 focus:ring-blue-600 focus:outline-none"
-                    disabled
-                  >
-                    <option value="DIESEL">Diesel (Institutional Standard)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Tank Capacity (Litres)</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Tank Capacity (L)</label>
                   <input
                     type="number"
                     step="0.1"
                     required
                     value={formData.fuel_tank_capacity}
                     onChange={(e) => setFormData({ ...formData, fuel_tank_capacity: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#541019] focus:outline-none"
                   />
                 </div>
                 <div>
@@ -290,19 +345,19 @@ const FleetManagement = () => {
                     required
                     value={formData.current_odometer}
                     onChange={(e) => setFormData({ ...formData, current_odometer: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#541019] focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Assigned Driver</label>
+                <label className="block font-semibold text-slate-700 mb-1">Assign Regular Driver</label>
                 <select
                   value={formData.assigned_driver_id}
                   onChange={(e) => setFormData({ ...formData, assigned_driver_id: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-slate-800 focus:ring-2 focus:ring-[#541019] focus:outline-none"
                 >
-                  <option value="">-- No Driver Assigned --</option>
+                  <option value="">No Driver Assigned (Unallocated)</option>
                   {drivers.map((d) => (
                     <option key={d.id} value={d.id}>
                       {d.full_name} ({d.username})
@@ -312,15 +367,15 @@ const FleetManagement = () => {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Status</label>
+                <label className="block font-semibold text-slate-700 mb-1">Vehicle Status</label>
                 <select
                   value={formData.status}
                   onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                  className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white text-slate-800 focus:ring-2 focus:ring-[#541019] focus:outline-none"
                 >
-                  <option value="ACTIVE">Active (In Service)</option>
-                  <option value="MAINTENANCE">Maintenance</option>
-                  <option value="INACTIVE">Inactive (Decommissioned)</option>
+                  <option value="ACTIVE">ACTIVE (In Service)</option>
+                  <option value="MAINTENANCE">MAINTENANCE (Workshop)</option>
+                  <option value="INACTIVE">INACTIVE (Decommissioned)</option>
                 </select>
               </div>
 
@@ -328,13 +383,13 @@ const FleetManagement = () => {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 text-slate-700 font-semibold"
+                  className="px-4 py-2 border border-slate-300 rounded-lg hover:bg-slate-50 font-semibold text-slate-700"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                  className="px-4 py-2 bg-[#541019] hover:bg-[#68131f] text-white rounded-lg font-bold shadow-sm"
                 >
                   {editingBus ? 'Save Changes' : 'Register Vehicle'}
                 </button>

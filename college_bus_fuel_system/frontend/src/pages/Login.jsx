@@ -1,31 +1,77 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import api from '../api/client';
-import { Fuel, Lock, User, AlertCircle, ShieldCheck } from 'lucide-react';
+import api, { getServerUrl, setServerUrl, getDefaultServerUrl } from '../api/client';
+import { 
+  Fuel, 
+  Lock, 
+  User, 
+  AlertCircle, 
+  ShieldCheck, 
+  Server, 
+  CheckCircle2, 
+  RefreshCw, 
+  Bus, 
+  Shield,
+  Zap
+} from 'lucide-react';
 
 const Login = () => {
+  const [roleTab, setRoleTab] = useState('ADMIN'); // 'ADMIN' or 'DRIVER'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [needsSetup, setNeedsSetup] = useState(false);
+  const [showServerConfig, setShowServerConfig] = useState(false);
+  const [serverUrlInput, setServerUrlInput] = useState(getServerUrl() || getDefaultServerUrl());
+  const [serverTestStatus, setServerTestStatus] = useState(null);
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  useEffect(() => {
-    const checkSetup = async () => {
-      try {
-        const res = await api.get('/auth/setup-status');
-        if (res.data.needs_initial_setup) {
-          setNeedsSetup(true);
-        }
-      } catch (err) {
-        console.error('Error checking setup status:', err);
+  const handleTestServer = async () => {
+    setServerTestStatus('testing');
+    try {
+      const target = serverUrlInput.trim().replace(/\/$/, '');
+      const res = await fetch(`${target}/api/health`, { method: 'GET' });
+      if (res.ok) {
+        setServerUrl(target);
+        setServerTestStatus('success');
+        checkSetup();
+      } else {
+        setServerTestStatus('failed');
       }
-    };
+    } catch (e) {
+      setServerTestStatus('failed');
+    }
+  };
+
+  const checkSetup = async () => {
+    try {
+      const res = await api.get('/auth/setup-status');
+      if (res.data.needs_initial_setup) {
+        setNeedsSetup(true);
+      }
+    } catch (err) {
+      console.error('Error checking setup status:', err);
+    }
+  };
+
+  useEffect(() => {
     checkSetup();
   }, []);
+
+  const handleRoleTabChange = (role) => {
+    setRoleTab(role);
+    setError('');
+    if (role === 'ADMIN') {
+      setIdentifier('admin');
+      setPassword('admin123');
+    } else {
+      setIdentifier('driver1');
+      setPassword('DemoDriver#2026');
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -37,43 +83,45 @@ const Login = () => {
       login(res.data.access_token, res.data.user, res.data.policies);
       navigate('/');
     } catch (err) {
-      setError(err.response?.data?.error || 'Authentication failed. Please verify credentials.');
+      if (!err.response) {
+        const currentTarget = getServerUrl() || getDefaultServerUrl();
+        setError(`Cannot reach backend server at ${currentTarget}. Tap 'Server IP' below and set: http://10.241.90.105:5000`);
+        setShowServerConfig(true);
+      } else {
+        setError(err.response?.data?.error || 'Authentication failed. Please verify credentials.');
+      }
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#380a10] via-[#4a0d16] to-[#25050a] flex flex-col justify-between py-8 px-4 sm:px-6 lg:px-8">
-      {/* Top Gold Utility Banner */}
-      <div className="max-w-4xl mx-auto w-full mb-6">
-        <div className="bg-[#d8b15a] text-[#3d0910] text-[11px] font-semibold px-4 py-2 rounded-xl flex items-center justify-between shadow-md">
-          <div className="flex items-center gap-3">
-            <span>📞 +91 8192 223344</span>
-            <span className="opacity-40">•</span>
-            <span>✉ info@gmu.ac.in</span>
-          </div>
-          <span className="hidden sm:inline">
-            KCET Codes: <strong>B.Tech - E303</strong> | <strong>MCA - C568</strong> | <strong>MBA - B086</strong>
-          </span>
-        </div>
-      </div>
+    <div className="min-h-screen bg-gradient-to-br from-[#380a10] via-[#4a0d16] to-[#25050a] flex flex-col justify-between py-6 px-4 sm:px-6 lg:px-8">
+      {/* Empty spacer to center form */}
+      <div></div>
 
       <div className="my-auto">
+        {/* University Crest & Title */}
         <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-          {/* Gold Crest */}
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#d8b15a] text-[#3d0910] shadow-xl mb-3 ring-4 ring-[#e5ad35]/30">
-            <Fuel className="w-9 h-9 text-[#4a0d15]" />
+          <div className="flex flex-col items-center justify-center mb-2">
+            <img
+              src="/gmu_emblem.png"
+              alt="GM University Crest"
+              className="h-20 sm:h-24 w-auto object-contain drop-shadow-lg"
+            />
           </div>
-          <h2 className="text-3xl font-extrabold text-[#f6d782] font-serif uppercase tracking-wider drop-shadow">
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#f6d782] font-serif uppercase tracking-wider drop-shadow">
             GM University
           </h2>
-          <p className="mt-1 text-xs font-semibold text-rose-200/90 tracking-wide">
-            Igniting Innovation, Inspiring Transformation • Campus Fuel Management
+          <p className="text-[11px] sm:text-xs text-[#f6d782]/85 italic font-serif tracking-wider -mt-0.5 mb-1">
+            Innovating Minds
+          </p>
+          <p className="text-[10px] sm:text-xs font-bold text-rose-200/90 tracking-widest uppercase">
+            Bus Fuel Management System
           </p>
         </div>
 
-        <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="mt-5 sm:mt-6 sm:mx-auto sm:w-full sm:max-w-md">
           {needsSetup && (
             <div className="mb-4 p-4 rounded-xl bg-[#541019] border-2 border-[#d8b15a] text-white shadow-lg">
               <div className="flex items-start gap-3">
@@ -95,17 +143,35 @@ const Login = () => {
           )}
 
           <div className="bg-white rounded-2xl shadow-2xl border border-[#d8b15a]/30 overflow-hidden">
-            {/* Admissions-style Header Banner in Gold */}
-            <div className="bg-[#d8b15a] px-6 py-3 border-b border-[#c49a42] flex items-center justify-between text-[#3d0910]">
-              <h3 className="font-bold text-sm tracking-wide">
-                Portal Authentication
-              </h3>
-              <span className="text-[10px] bg-[#3d0910] text-[#f6d782] px-2 py-0.5 rounded font-bold uppercase tracking-wider">
-                Batch 2026-27
-              </span>
+            {/* Unified Role Switcher Header: Admin vs Driver */}
+            <div className="bg-slate-100 p-1.5 border-b border-slate-200 flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleRoleTabChange('ADMIN')}
+                className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  roleTab === 'ADMIN'
+                    ? 'bg-[#541019] text-[#f6d782] shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                }`}
+              >
+                <Shield className="w-4 h-4" />
+                <span>Admin / VC Login</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRoleTabChange('DRIVER')}
+                className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  roleTab === 'DRIVER'
+                    ? 'bg-[#541019] text-[#f6d782] shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                }`}
+              >
+                <Bus className="w-4 h-4" />
+                <span>Driver Login</span>
+              </button>
             </div>
 
-            <div className="py-6 px-6 sm:px-8">
+            <div className="py-5 px-4 sm:px-8">
               {error && (
                 <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-300 flex items-center gap-2 text-xs text-rose-800 font-medium">
                   <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
@@ -116,7 +182,7 @@ const Login = () => {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-[#541019] uppercase tracking-wider mb-1.5">
-                    Username or Official Email
+                    {roleTab === 'DRIVER' ? 'Driver ID or Username' : 'Username or Official Email'}
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
@@ -128,7 +194,7 @@ const Login = () => {
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       className="w-full pl-9 pr-3 py-2.5 border border-stone-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#541019] focus:border-transparent bg-white shadow-inner"
-                      placeholder="admin or vc_office"
+                      placeholder={roleTab === 'DRIVER' ? 'e.g. driver1, driver2' : 'admin or vc_office'}
                     />
                   </div>
                 </div>
@@ -152,38 +218,126 @@ const Login = () => {
                   </div>
                 </div>
 
-                {/* Burgundy Button matching Apply Now */}
+                {/* Quick Auto-Fill Demo Button */}
+                <div className="flex justify-between items-center text-[11px] pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (roleTab === 'ADMIN') {
+                        setIdentifier('admin');
+                        setPassword('admin123');
+                      } else {
+                        setIdentifier('driver1');
+                        setPassword('DemoDriver#2026');
+                      }
+                    }}
+                    className="text-[#541019] hover:underline font-semibold"
+                  >
+                    {roleTab === 'ADMIN' ? '⚡ Autofill Admin (admin)' : '⚡ Autofill Driver (driver1)'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowServerConfig(!showServerConfig)}
+                    className="inline-flex items-center gap-1 font-semibold text-stone-500 hover:text-[#541019] transition"
+                  >
+                    <Server className="w-3 h-3 text-stone-400" />
+                    <span>Server IP</span>
+                  </button>
+                </div>
+
+                {/* Submit Button */}
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3 px-4 rounded-xl bg-[#541019] hover:bg-[#68131f] text-white font-bold text-sm shadow-md transition-all duration-150 disabled:opacity-50"
+                  className="w-full py-3 px-4 rounded-xl bg-[#541019] hover:bg-[#68131f] text-white font-bold text-sm shadow-md transition-all duration-150 disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  {loading ? 'Authenticating...' : 'Sign In to Dashboard'}
+                  {loading ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin text-[#d8b15a]" />
+                      <span>Authenticating...</span>
+                    </>
+                  ) : (
+                    <span>Sign In to {roleTab === 'DRIVER' ? 'Driver Portal' : 'Dashboard'}</span>
+                  )}
                 </button>
-              </form>
 
-              {/* Exact contact buttons from the GM University screenshot */}
-              <div className="mt-6 pt-5 border-t border-stone-100 text-center">
-                <p className="text-xs text-stone-600 font-medium mb-2.5">
-                  If you have any queries do contact:
-                </p>
-                <div className="flex justify-center gap-2.5">
-                  <span className="px-3.5 py-1.5 rounded-lg bg-[#e2bd68] text-[#3d0910] font-bold text-xs shadow-sm border border-[#ca8a1b]">
-                    9364099720
-                  </span>
-                  <span className="px-3.5 py-1.5 rounded-lg bg-[#e2bd68] text-[#3d0910] font-bold text-xs shadow-sm border border-[#ca8a1b]">
-                    6364259993
-                  </span>
-                </div>
-              </div>
+                {/* Backend Server Configuration Toggle for Mobile APK */}
+                {showServerConfig && (
+                  <div className="mt-3 p-3.5 rounded-xl bg-stone-50 border border-stone-200 text-xs space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-stone-700">API Host Address</span>
+                      {serverTestStatus === 'success' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                          <CheckCircle2 className="w-3 h-3" /> Connected
+                        </span>
+                      )}
+                      {serverTestStatus === 'failed' && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
+                          <AlertCircle className="w-3 h-3" /> Offline / Unreachable
+                        </span>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={serverUrlInput}
+                      onChange={(e) => setServerUrlInput(e.target.value)}
+                      placeholder="http://10.241.90.105:5000"
+                      className="w-full px-3 py-2 border border-stone-300 rounded-lg text-xs font-mono focus:ring-2 focus:ring-[#541019] focus:outline-none bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const cur = 'http://10.241.90.105:5000';
+                        setServerUrlInput(cur);
+                        setServerUrl(cur);
+                        handleTestServer();
+                      }}
+                      className="w-full py-1.5 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                    >
+                      <Zap className="w-3.5 h-3.5 text-yellow-300" />
+                      <span>⚡ Set to Hotspot IP (10.241.90.105)</span>
+                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={handleTestServer}
+                        disabled={serverTestStatus === 'testing'}
+                        className="flex-1 py-1.5 px-3 rounded-lg bg-[#541019] text-white font-bold text-xs hover:bg-[#68131f] transition disabled:opacity-50 flex items-center justify-center gap-1.5"
+                      >
+                        {serverTestStatus === 'testing' ? (
+                          <>
+                            <RefreshCw className="w-3 h-3 animate-spin" />
+                            <span>Testing...</span>
+                          </>
+                        ) : (
+                          <span>Test Server</span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const def = getDefaultServerUrl();
+                          setServerUrlInput(def);
+                          setServerUrl(def);
+                          setServerTestStatus(null);
+                        }}
+                        className="py-1.5 px-2.5 rounded-lg border border-stone-200 text-stone-600 font-semibold text-xs hover:bg-stone-100"
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </form>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Footer */}
-      <div className="text-center py-3 text-xs text-rose-200/60">
-        GM University Transport & Fleet Operations © 2026. All rights reserved.
+      {/* Clean University Copyright Footer */}
+      <div className="text-center py-3 text-xs text-rose-200/60 font-medium">
+        GM University &bull; Fleet Operations &copy; 2026. All rights reserved.
       </div>
     </div>
   );

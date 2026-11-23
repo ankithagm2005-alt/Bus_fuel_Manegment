@@ -52,21 +52,28 @@ const InitialSetup = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#380a10] via-[#4a0d16] to-[#25050a] flex flex-col justify-center py-12 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-gradient-to-br from-[#380a10] via-[#4a0d16] to-[#25050a] flex flex-col justify-center py-8 sm:py-12 px-3 sm:px-6 lg:px-8">
       <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#d8b15a] text-[#3d0910] shadow-xl mb-3 ring-4 ring-[#e5ad35]/30">
-          <ShieldAlert className="w-9 h-9 text-[#4a0d15]" />
+        <div className="flex flex-col items-center justify-center mb-2">
+          <img
+            src="/gmu_emblem.png"
+            alt="GM University Crest"
+            className="h-20 sm:h-24 w-auto object-contain drop-shadow-lg"
+          />
         </div>
-        <h2 className="text-3xl font-extrabold text-[#f6d782] font-serif uppercase tracking-wider">
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-[#f6d782] font-serif uppercase tracking-wider">
           GM University
         </h2>
-        <p className="mt-1 text-sm font-semibold text-rose-200/90">
+        <p className="text-[11px] sm:text-xs text-[#f6d782]/85 italic font-serif tracking-wider -mt-0.5 mb-1">
+          Innovating Minds
+        </p>
+        <p className="text-[10px] sm:text-xs font-bold text-rose-200/90 tracking-widest uppercase">
           Primary Administrator Initial Setup
         </p>
       </div>
 
-      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md px-4">
-        <div className="bg-white py-8 px-6 shadow-2xl rounded-2xl sm:px-10 border-2 border-[#d8b15a]/50">
+      <div className="mt-5 sm:mt-6 sm:mx-auto sm:w-full sm:max-w-md w-full">
+        <div className="bg-white py-6 sm:py-8 px-4 sm:px-10 shadow-2xl rounded-2xl border-2 border-[#d8b15a]/50">
           {error && (
             <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 flex items-center gap-2 text-xs text-rose-700">
               <AlertCircle className="w-4 h-4 shrink-0" />

@@ -133,29 +133,30 @@ const FuelDetailReview = () => {
   const economyUnit = isCng ? 'km/kg' : 'km/L';
 
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
+    <div className="space-y-5 sm:space-y-6 max-w-6xl mx-auto pb-12 w-full min-w-0">
       {/* Back button and Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <button
             onClick={() => navigate(-1)}
-            className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition"
+            className="p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition shrink-0 mt-0.5 sm:mt-0"
+            title="Go Back"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <div>
-            <div className="flex items-center gap-3">
-              <h2 className="text-xl font-bold text-slate-900 font-mono">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 font-mono break-all">
                 {record.reference_code}
               </h2>
               <StatusBadge status={record.status} />
-              <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+              <span className={`px-2 py-0.5 rounded text-[11px] font-bold shrink-0 ${
                 isCng ? 'bg-amber-100 text-amber-900 border border-amber-200' : 'bg-blue-100 text-blue-800'
               }`}>
                 {isCng ? 'LEGACY DEMO (CNG)' : 'DIESEL'}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-500 mt-1 leading-relaxed">
               Submitted by Driver <strong className="text-slate-800">{record.driver_name}</strong> for{' '}
               <strong className="text-slate-800">{record.bus_number}</strong> on{' '}
               {record.bill_date ? new Date(record.bill_date).toLocaleString() : '—'}
@@ -166,7 +167,7 @@ const FuelDetailReview = () => {
         {/* View Bill Button */}
         <button
           onClick={() => setModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs shadow-sm transition"
+          className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs shadow-sm transition w-full sm:w-auto shrink-0"
         >
           <FileText className="w-4 h-4" />
           <span>Inspect Receipt Document</span>
@@ -214,48 +215,48 @@ const FuelDetailReview = () => {
       )}
 
       {/* Main Grid Inspection */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
         {/* Left 2 Cols: Financial, Odometer & Telemetry Details */}
-        <div className="md:col-span-2 space-y-6">
+        <div className="lg:col-span-2 space-y-5 sm:space-y-6 min-w-0">
           {/* Card: Fuel Transaction Metrics */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2 flex items-center gap-2">
               <Fuel className="w-4 h-4 text-blue-600" />
               <span>Fuel & Financial Specifications</span>
             </h3>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span className="text-slate-500 block">Fuel Quantity</span>
-                <span className="text-base font-bold text-slate-900 mt-1 block">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 text-xs">
+              <div className="bg-slate-50 p-2.5 sm:p-3 rounded-lg border border-slate-100 min-w-0">
+                <span className="text-slate-500 block text-[11px] truncate">Fuel Quantity</span>
+                <span className="text-sm sm:text-base font-bold text-slate-900 mt-0.5 sm:mt-1 block truncate">
                   {record.fuel_litres} {unitLabel}
                 </span>
               </div>
 
-              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span className="text-slate-500 block">Rate / Unit</span>
-                <span className="text-base font-bold text-slate-900 mt-1 block">
+              <div className="bg-slate-50 p-2.5 sm:p-3 rounded-lg border border-slate-100 min-w-0">
+                <span className="text-slate-500 block text-[11px] truncate">Rate / Unit</span>
+                <span className="text-sm sm:text-base font-bold text-slate-900 mt-0.5 sm:mt-1 block truncate">
                   ₹{record.rate_per_litre.toFixed(2)}
                 </span>
               </div>
 
-              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span className="text-slate-500 block">Total Billed Cost</span>
-                <span className="text-base font-bold text-blue-700 mt-1 block">
+              <div className="bg-slate-50 p-2.5 sm:p-3 rounded-lg border border-slate-100 min-w-0">
+                <span className="text-slate-500 block text-[11px] truncate">Total Cost</span>
+                <span className="text-sm sm:text-base font-bold text-blue-700 mt-0.5 sm:mt-1 block truncate">
                   ₹{record.total_cost.toFixed(2)}
                 </span>
               </div>
 
-              <div className="bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <span className="text-slate-500 block">Current Odometer</span>
-                <span className="text-base font-bold text-slate-900 mt-1 block font-mono">
+              <div className="bg-slate-50 p-2.5 sm:p-3 rounded-lg border border-slate-100 min-w-0">
+                <span className="text-slate-500 block text-[11px] truncate">Current Odo</span>
+                <span className="text-sm sm:text-base font-bold text-slate-900 mt-0.5 sm:mt-1 block font-mono truncate">
                   {record.odometer_reading ? `${record.odometer_reading.toLocaleString()} km` : '—'}
                 </span>
               </div>
             </div>
 
-            <div className="text-xs pt-2 space-y-1">
-              <p className="text-slate-600">
+            <div className="text-xs pt-2 space-y-1.5 border-t border-slate-50">
+              <p className="text-slate-600 break-words">
                 <strong className="text-slate-800">Fuel Station:</strong> {record.fuel_station_name}
               </p>
               <p className="text-slate-600">
@@ -270,13 +271,13 @@ const FuelDetailReview = () => {
           </div>
 
           {/* Card: Sequential Odometer & Fuel Economy Analysis */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2 flex items-center justify-between">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-2">
                 <Gauge className="w-4 h-4 text-indigo-600" />
                 <span>Odometer Progression & Fuel Economy</span>
               </span>
-              <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
+              <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
                 record.is_mileage_reliable ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
               }`}>
                 {record.is_mileage_reliable ? '✓ Statistically Sound' : 'Baseline / Incomplete History'}
@@ -284,22 +285,22 @@ const FuelDetailReview = () => {
             </h3>
 
             {/* Odometer progression sequence */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 text-xs">
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 min-w-0">
                 <span className="text-slate-500 block text-[11px]">Previous Valid Odometer</span>
-                <span className="text-sm font-mono font-bold text-slate-700 mt-1 block">
+                <span className="text-sm font-mono font-bold text-slate-700 mt-1 block truncate">
                   {record.previous_odometer ? `${record.previous_odometer.toLocaleString()} km` : 'None (First Entry)'}
                 </span>
               </div>
-              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+              <div className="p-3 rounded-lg bg-slate-50 border border-slate-200 min-w-0">
                 <span className="text-slate-500 block text-[11px]">Current Odometer Reading</span>
-                <span className="text-sm font-mono font-bold text-slate-900 mt-1 block">
+                <span className="text-sm font-mono font-bold text-slate-900 mt-1 block truncate">
                   {record.odometer_reading ? `${record.odometer_reading.toLocaleString()} km` : '—'}
                 </span>
               </div>
-              <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200">
+              <div className="p-3 rounded-lg bg-blue-50/70 border border-blue-200 min-w-0">
                 <span className="text-blue-700 block text-[11px]">Distance Travelled (Δ)</span>
-                <span className="text-sm font-mono font-bold text-blue-900 mt-1 block">
+                <span className="text-sm font-mono font-bold text-blue-900 mt-1 block truncate">
                   {record.distance_travelled_km !== null ? `+${record.distance_travelled_km.toLocaleString()} km` : '—'}
                 </span>
               </div>
@@ -307,19 +308,19 @@ const FuelDetailReview = () => {
 
             {/* Economy evaluation or Insufficient Data notification */}
             {record.mileage_kmpl ? (
-              <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 text-xs space-y-1">
+              <div className="p-3.5 sm:p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 text-xs space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-emerald-950">Calculated Fuel Economy:</span>
-                  <span className="text-lg font-bold font-mono text-emerald-900">
+                  <span className="text-base sm:text-lg font-bold font-mono text-emerald-900">
                     {record.mileage_kmpl} {economyUnit}
                   </span>
                 </div>
-                <p className="text-[11px] text-emerald-800">
+                <p className="text-[11px] text-emerald-800 leading-relaxed">
                   Formula: {record.distance_travelled_km} km distance ÷ {record.fuel_litres} {unitLabel} fuel consumed = {record.mileage_kmpl} {economyUnit}.
                 </p>
               </div>
             ) : (
-              <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 text-xs text-amber-900 space-y-1">
+              <div className="p-3 sm:p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 text-xs text-amber-900 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <Info className="w-4 h-4 text-amber-700 shrink-0" />
                   <span>Insufficient Historical Sequence Data</span>
@@ -332,31 +333,31 @@ const FuelDetailReview = () => {
           </div>
 
           {/* Card: GPS Geofence Verification */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2 flex items-center justify-between">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-emerald-600" />
                 <span>GPS Location Verification</span>
               </span>
-              <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${
+              <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
                 record.is_gps_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
               }`}>
                 {record.is_gps_verified ? '✓ Geofence Verified' : 'Geofence Inactive (Coordinates Unverified)'}
               </span>
             </h3>
 
-            <div className="text-xs space-y-2">
-              <div className="grid grid-cols-2 gap-4">
+            <div className="text-xs space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
-                  <span className="text-slate-500 block">Submitted Coordinates:</span>
-                  <span className="font-mono text-slate-800">
+                  <span className="text-slate-500 block text-[11px]">Submitted Coordinates:</span>
+                  <span className="font-mono text-slate-800 break-all">
                     {record.submission_latitude && record.submission_longitude
                       ? `${record.submission_latitude.toFixed(6)}, ${record.submission_longitude.toFixed(6)}`
                       : 'Not recorded by device'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Nearest Approved Bunk:</span>
+                  <span className="text-slate-500 block text-[11px]">Nearest Approved Bunk:</span>
                   <span className="text-slate-800 font-medium">
                     {record.gps_nearest_bunk_name || 'None within registered locations'}
                   </span>
@@ -364,7 +365,7 @@ const FuelDetailReview = () => {
               </div>
 
               {record.gps_distance_meters !== null && (
-                <p className="text-slate-600 text-xs pt-1">
+                <p className="text-slate-600 text-xs pt-1 border-t border-slate-50">
                   Distance to authorized station:{' '}
                   <strong className="text-slate-900 font-mono">
                     {record.gps_distance_meters > 1000
@@ -378,19 +379,19 @@ const FuelDetailReview = () => {
         </div>
 
         {/* Right Col: Bus Profile & Review Actions */}
-        <div className="space-y-6">
+        <div className="space-y-5 sm:space-y-6">
           {/* Assigned Bus Info */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-3 text-xs">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3 text-xs">
             <h3 className="font-bold text-slate-900 border-b border-slate-100 pb-2 flex items-center gap-2">
               <BusIcon className="w-4 h-4 text-blue-600" />
               <span>Assigned Vehicle Details</span>
             </h3>
             <div className="space-y-2.5">
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center">
                 <span className="text-slate-500">Bus Identifier:</span>
                 <span className="font-bold text-slate-900">{record.bus_number}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center">
                 <span className="text-slate-500">Registration:</span>
                 <span className="font-mono text-slate-800">{record.bus_registration}</span>
               </div>
@@ -402,7 +403,7 @@ const FuelDetailReview = () => {
                   {record.bus_fuel_type || 'DIESEL'}
                 </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between items-center">
                 <span className="text-slate-500">Submitting Driver:</span>
                 <span className="font-semibold text-slate-900">{record.driver_name}</span>
               </div>
@@ -411,7 +412,7 @@ const FuelDetailReview = () => {
 
           {/* Prior Review Remarks */}
           {record.reviewed_at && (
-            <div className="bg-slate-50 rounded-xl border border-slate-200 p-5 shadow-sm space-y-2 text-xs">
+            <div className="bg-slate-50 rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-2 text-xs">
               <h3 className="font-bold text-slate-800 border-b border-slate-200 pb-2">
                 Audit Review Trail
               </h3>
@@ -435,7 +436,7 @@ const FuelDetailReview = () => {
           )}
 
           {/* Action Center */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
             <h3 className="font-bold text-slate-900 text-sm border-b border-slate-100 pb-2 flex items-center justify-between">
               <span>Approval Action Center</span>
               <span className="text-[10px] uppercase font-bold text-slate-400">
@@ -460,10 +461,10 @@ const FuelDetailReview = () => {
                 <span>This fuel entry has already been verified and approved.</span>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <button
                   onClick={() => setActiveActionModal('APPROVE')}
-                  className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-2"
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-2"
                 >
                   <CheckCircle className="w-4 h-4" />
                   <span>Approve & Update Odometer</span>
@@ -471,7 +472,7 @@ const FuelDetailReview = () => {
 
                 <button
                   onClick={() => setActiveActionModal('CORRECTION')}
-                  className="w-full py-2.5 px-4 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-sm transition flex items-center justify-center gap-2"
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs shadow-sm transition flex items-center justify-center gap-2"
                 >
                   <AlertCircle className="w-4 h-4" />
                   <span>Request Driver Correction</span>
@@ -479,7 +480,7 @@ const FuelDetailReview = () => {
 
                 <button
                   onClick={() => setActiveActionModal('REJECT')}
-                  className="w-full py-2.5 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-2"
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs shadow-sm transition flex items-center justify-center gap-2"
                 >
                   <XCircle className="w-4 h-4" />
                   <span>Reject Submission</span>
@@ -503,13 +504,13 @@ const FuelDetailReview = () => {
 
       {/* Action Dialog Modals */}
       {activeActionModal === 'APPROVE' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h4 className="font-bold text-slate-900 text-base flex items-center gap-2">
-              <CheckCircle className="w-5 h-5 text-emerald-600" />
+              <CheckCircle className="w-5 h-5 text-emerald-600 shrink-0" />
               <span>Confirm Fuel Approval</span>
             </h4>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 leading-relaxed">
               Approving #{record.reference_code} will finalize ₹{record.total_cost} expenditure and update Bus #{record.bus_number} odometer to {record.odometer_reading} km.
             </p>
             <div>
@@ -524,17 +525,17 @@ const FuelDetailReview = () => {
                 rows={3}
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 onClick={() => setActiveActionModal(null)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 min-h-[40px]"
               >
                 Cancel
               </button>
               <button
                 onClick={handleApprove}
                 disabled={actionLoading}
-                className="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition disabled:opacity-50 min-h-[40px]"
               >
                 {actionLoading ? 'Approving...' : 'Confirm Approval'}
               </button>
@@ -544,13 +545,13 @@ const FuelDetailReview = () => {
       )}
 
       {activeActionModal === 'CORRECTION' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h4 className="font-bold text-slate-900 text-base flex items-center gap-2">
-              <AlertCircle className="w-5 h-5 text-amber-600" />
+              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
               <span>Request Driver Correction</span>
             </h4>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 leading-relaxed">
               Provide instructions explaining what the driver needs to correct in their mobile app.
             </p>
             <div>
@@ -566,17 +567,17 @@ const FuelDetailReview = () => {
                 rows={3}
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 onClick={() => setActiveActionModal(null)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 min-h-[40px]"
               >
                 Cancel
               </button>
               <button
                 onClick={handleRequestCorrection}
                 disabled={actionLoading}
-                className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold transition disabled:opacity-50 min-h-[40px]"
               >
                 {actionLoading ? 'Sending...' : 'Send to Driver'}
               </button>
@@ -586,13 +587,13 @@ const FuelDetailReview = () => {
       )}
 
       {activeActionModal === 'REJECT' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6 space-y-4 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-3 sm:p-4 backdrop-blur-xs">
+          <div className="bg-white rounded-xl sm:rounded-2xl max-w-md w-full p-4 sm:p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
             <h4 className="font-bold text-slate-900 text-base flex items-center gap-2">
-              <XCircle className="w-5 h-5 text-rose-600" />
+              <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
               <span>Reject Submission</span>
             </h4>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-slate-600 leading-relaxed">
               Rejection marks this claim invalid. Please explain the justification.
             </p>
             <div>
@@ -608,17 +609,17 @@ const FuelDetailReview = () => {
                 rows={3}
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-100">
               <button
                 onClick={() => setActiveActionModal(null)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 min-h-[40px]"
               >
                 Cancel
               </button>
               <button
                 onClick={handleReject}
                 disabled={actionLoading}
-                className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition disabled:opacity-50"
+                className="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition disabled:opacity-50 min-h-[40px]"
               >
                 {actionLoading ? 'Rejecting...' : 'Confirm Rejection'}
               </button>

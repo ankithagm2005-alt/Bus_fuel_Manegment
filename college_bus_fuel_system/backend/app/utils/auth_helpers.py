@@ -13,24 +13,21 @@ def get_current_authenticated_user():
         if not user_id:
             return None
         user = User.query.get(int(user_id))
-        if user and user.is_active:
-            return user
-        return None
+        return user if user and user.is_active else None
     except Exception:
         return None
 
 def role_required(*allowed_roles):
-    """
-    Decorator to restrict endpoint access to specific roles (ADMIN, VC, DRIVER).
-    Returns 401/403 with descriptive JSON errors.
-    """
+    """Decorator to enforce role-based access control."""
     def decorator(fn):
         @wraps(fn)
         def wrapper(*args, **kwargs):
             verify_jwt_in_request()
             user_id = get_jwt_identity()
-            user = User.query.get(int(user_id))
+            if not user_id:
+                return jsonify({'error': 'Authentication required'}), 401
             
+            user = User.query.get(int(user_id))
             if not user or not user.is_active:
                 return jsonify({'error': 'Account inactive or unauthorized'}), 403
 
@@ -46,8 +43,15 @@ def role_required(*allowed_roles):
 
 def log_audit_action(actor_user, action: str, entity_type: str, entity_id: int,
                      previous_state=None, new_state=None, details: str = None, ip_address: str = None):
-    """Creates an immutable audit log entry."""
+    """Creates an immutable audit log entry in the database and prints to server logs."""
     try:
+        ip = ip_address
+        if not ip:
+            try:
+                ip = request.remote_addr if request else None
+            except Exception:
+                ip = None
+
         log_entry = AuditLog(
             actor_id=actor_user.id if actor_user else None,
             actor_role=actor_user.role if actor_user else 'SYSTEM',
@@ -57,10 +61,10 @@ def log_audit_action(actor_user, action: str, entity_type: str, entity_id: int,
             previous_state=previous_state,
             new_state=new_state,
             details=details,
-            ip_address=ip_address or (request.remote_addr if request else None)
+            ip_address=ip
         )
         db.session.add(log_entry)
         db.session.commit()
+        print(f"[AUDIT] [{log_entry.actor_role}] {action} on {entity_type} #{entity_id}: {details or ''}")
     except Exception as e:
-        # Audit logging failure should not break primary operation, but log to stderr
         print(f"Audit log recording error: {e}")

@@ -1,10 +1,9 @@
 from app.extensions import db
 from app.models.fuel_record import FuelRecord
-from app.models.mileage import MileageComputation
 
-def calculate_record_mileage(fuel_record: FuelRecord) -> MileageComputation:
+def calculate_record_mileage(fuel_record: FuelRecord) -> FuelRecord:
     """
-    Computes distance travelled and fuel efficiency (km/L).
+    Computes distance travelled and fuel efficiency (km/L) directly on the FuelRecord.
     Flags as statistically reliable only when valid sequential odometer data exists.
     Strict Baseline Rules:
       - Only APPROVED DIESEL records can serve as baseline.
@@ -13,21 +12,12 @@ def calculate_record_mileage(fuel_record: FuelRecord) -> MileageComputation:
       - Normal heavy college bus economy window: 2.0 - 9.0 km/L.
       - Values outside 2-9 km/L are flagged as unreliable without rejecting transaction.
     """
-    existing_computation = MileageComputation.query.filter_by(fuel_record_id=fuel_record.id).first()
-    if not existing_computation:
-        existing_computation = MileageComputation(
-            bus_id=fuel_record.bus_id,
-            fuel_record_id=fuel_record.id
-        )
-
-    # 1. Do not calculate Diesel mileage for non-Diesel records (e.g. historical CNG)
+    # 1. Do not calculate Diesel mileage for non-Diesel records
     if (fuel_record.fuel_type or '').upper() != 'DIESEL':
-        existing_computation.previous_fuel_record_id = None
-        existing_computation.distance_travelled_km = None
-        existing_computation.calculated_kmpl = None
-        existing_computation.is_statistically_reliable = False
-        db.session.add(existing_computation)
-        return existing_computation
+        fuel_record.distance_travelled_km = None
+        fuel_record.calculated_kmpl = None
+        fuel_record.is_mileage_reliable = False
+        return fuel_record
 
     # 2. Find chronological previous APPROVED DIESEL fuel record for this specific bus
     prev_record = FuelRecord.query.filter(
@@ -41,32 +31,25 @@ def calculate_record_mileage(fuel_record: FuelRecord) -> MileageComputation:
     if prev_record and prev_record.odometer_reading is not None and fuel_record.odometer_reading is not None:
         prev_odo = float(prev_record.odometer_reading)
         curr_odo = float(fuel_record.odometer_reading)
-        fuel_qty = float(fuel_record.fuel_litres) if fuel_record.fuel_litres else 0.0
+        fuel_litres = float(fuel_record.fuel_litres) if fuel_record.fuel_litres else 0.0
 
         distance = curr_odo - prev_odo
 
         # Require strictly increasing odometer reading
-        if distance > 0 and fuel_qty > 0:
-            kmpl = round(distance / fuel_qty, 2)
-            existing_computation.previous_fuel_record_id = prev_record.id
-            existing_computation.distance_travelled_km = distance
-            existing_computation.calculated_kmpl = kmpl
-            
+        if distance > 0 and fuel_litres > 0:
+            kmpl = round(distance / fuel_litres, 2)
+            fuel_record.distance_travelled_km = distance
+            fuel_record.calculated_kmpl = kmpl
             # Normal college bus economy window: 2.0 - 9.0 km/L
-            is_sound_range = (2.0 <= kmpl <= 9.0)
-            existing_computation.is_statistically_reliable = is_sound_range
+            fuel_record.is_mileage_reliable = (2.0 <= kmpl <= 9.0)
         else:
-            # Odometer regression or zero increment: flag anomaly without rejecting transaction
-            existing_computation.previous_fuel_record_id = prev_record.id
-            existing_computation.distance_travelled_km = max(0.0, distance)
-            existing_computation.calculated_kmpl = None
-            existing_computation.is_statistically_reliable = False
+            fuel_record.distance_travelled_km = max(0.0, distance)
+            fuel_record.calculated_kmpl = None
+            fuel_record.is_mileage_reliable = False
     else:
-        # First entry or awaiting prior approved Diesel record: insufficient baseline
-        existing_computation.previous_fuel_record_id = None
-        existing_computation.distance_travelled_km = None
-        existing_computation.calculated_kmpl = None
-        existing_computation.is_statistically_reliable = False
+        # First entry or awaiting prior approved Diesel record: baseline needed
+        fuel_record.distance_travelled_km = None
+        fuel_record.calculated_kmpl = None
+        fuel_record.is_mileage_reliable = False
 
-    db.session.add(existing_computation)
-    return existing_computation
+    return fuel_record

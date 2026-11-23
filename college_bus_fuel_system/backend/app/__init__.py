@@ -71,4 +71,75 @@ def create_app(config_class=Config):
             'vc_can_approve': app.config.get('VC_CAN_APPROVE', False)
         }), 200
 
+    # -------------------------------------------------------------------------
+    # All-In-One Unified Port: Static Serving for Frontend & Driver App
+    # -------------------------------------------------------------------------
+    import mimetypes
+    from flask import send_from_directory
+
+    mimetypes.add_type('application/wasm', '.wasm')
+    mimetypes.add_type('application/javascript', '.js')
+    mimetypes.add_type('text/javascript', '.js')
+
+    BASE_SYSTEM_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+    FRONTEND_DIST = os.path.join(BASE_SYSTEM_DIR, 'frontend', 'dist')
+    DRIVER_APP_DIST = os.path.join(BASE_SYSTEM_DIR, 'driver_app', 'build', 'web')
+
+    # 1. Driver App Web Routes (/driver and /driver/*)
+    @app.route('/driver')
+    @app.route('/driver/')
+    def serve_driver_index():
+        if os.path.exists(DRIVER_APP_DIST):
+            return send_from_directory(DRIVER_APP_DIST, 'index.html')
+        return "Driver App build not found. Please run: flutter build web --base-href /driver/", 404
+
+    @app.route('/driver/<path:filename>')
+    def serve_driver_static(filename):
+        target_file = os.path.join(DRIVER_APP_DIST, filename)
+        if os.path.exists(target_file) and os.path.isfile(target_file):
+            return send_from_directory(DRIVER_APP_DIST, filename)
+        return send_from_directory(DRIVER_APP_DIST, 'index.html')
+
+    # 2. APK Download Route for Android Mobile Installation
+    @app.route('/download/app.apk')
+    @app.route('/download/gmu-bus-fuel.apk')
+    def download_apk():
+        apk_paths = [
+            os.path.join(BASE_SYSTEM_DIR, 'GMU_Bus_Fuel.apk'),
+            os.path.join(BASE_SYSTEM_DIR, 'frontend', 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk'),
+            os.path.join(BASE_SYSTEM_DIR, 'frontend', 'android', 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk'),
+        ]
+        for p in apk_paths:
+            if os.path.exists(p):
+                return send_from_directory(
+                    os.path.dirname(p), 
+                    os.path.basename(p), 
+                    as_attachment=True, 
+                    download_name='GMU_Bus_Fuel.apk',
+                    mimetype='application/vnd.android.package-archive'
+                )
+        return "APK build not found.", 404
+
+    # 3. React Admin / VC Portal SPA Routes (/ and /*)
+    @app.route('/', defaults={'path': ''})
+    @app.route('/<path:path>')
+    def serve_frontend(path):
+        if path.startswith('api/'):
+            return jsonify({'error': 'Endpoint not found'}), 404
+        if path == 'driver' or path.startswith('driver/'):
+            sub = path[7:] if path.startswith('driver/') else ''
+            if not sub:
+                return send_from_directory(DRIVER_APP_DIST, 'index.html')
+            target_file = os.path.join(DRIVER_APP_DIST, sub)
+            if os.path.exists(target_file) and os.path.isfile(target_file):
+                return send_from_directory(DRIVER_APP_DIST, sub)
+            return send_from_directory(DRIVER_APP_DIST, 'index.html')
+
+        if os.path.exists(FRONTEND_DIST):
+            file_path = os.path.join(FRONTEND_DIST, path)
+            if path != '' and os.path.exists(file_path) and os.path.isfile(file_path):
+                return send_from_directory(FRONTEND_DIST, path)
+            return send_from_directory(FRONTEND_DIST, 'index.html')
+        return "Frontend build not found. Please run npm run build in frontend directory.", 404
+
     return app
