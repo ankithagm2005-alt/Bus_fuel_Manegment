@@ -100,7 +100,7 @@ def login():
         details=f"User {user.username} ({user.role}) logged in successfully."
     )
 
-    vc_can_approve = current_app.config.get('VC_CAN_APPROVE', False)
+    vc_can_approve = current_app.config.get('VC_CAN_APPROVE', True)
 
     return jsonify({
         'message': 'Authentication successful.',
@@ -119,7 +119,7 @@ def get_current_user_profile():
     if not user:
         return jsonify({'error': 'User not found or inactive.'}), 404
 
-    vc_can_approve = current_app.config.get('VC_CAN_APPROVE', False)
+    vc_can_approve = current_app.config.get('VC_CAN_APPROVE', True)
 
     return jsonify({
         'user': user.to_dict(),

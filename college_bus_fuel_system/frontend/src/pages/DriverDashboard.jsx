@@ -1,15 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import StatCard from '../components/StatCard';
 import SecureBillModal from '../components/SecureBillModal';
+import { QRCodeSVG } from 'qrcode.react';
 import { 
   Bus, 
   Fuel, 
   IndianRupee, 
-  PlusCircle, 
   Clock, 
   CheckCircle2, 
   AlertTriangle, 
@@ -17,11 +16,11 @@ import {
   Camera, 
   FileText, 
   X,
-  Sparkles,
-  ArrowRight,
-  ClipboardList,
   Eye,
-  MapPin
+  QrCode,
+  Copy,
+  Check,
+  ShieldCheck
 } from 'lucide-react';
 
 const DriverDashboard = () => {
@@ -37,11 +36,9 @@ const DriverDashboard = () => {
   const [submitError, setSubmitError] = useState('');
   const [submitSuccess, setSubmitSuccess] = useState('');
   
-  // OCR / Receipt scan state
+  // Receipt scan state
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
   const [receiptFilename, setReceiptFilename] = useState('');
-  const [receiptHash, setReceiptHash] = useState('');
-  const [ocrMessage, setOcrMessage] = useState('');
   
   // Form fields
   const [formBusId, setFormBusId] = useState('');
@@ -55,19 +52,26 @@ const DriverDashboard = () => {
   // View receipt modal
   const [selectedBillRecord, setSelectedBillRecord] = useState(null);
 
+  // Petrol Bunk Ticket & QR State
+  const [ticketStatus, setTicketStatus] = useState(null);
+  const [isQrModalOpen, setIsQrModalOpen] = useState(false);
+  const [copiedToken, setCopiedToken] = useState(false);
+
   const fetchDriverData = async () => {
     setLoading(true);
     try {
-      const [busRes, busesRes, recordsRes] = await Promise.all([
+      const [busRes, busesRes, recordsRes, ticketStatusRes] = await Promise.all([
         api.get('/buses/my-assigned').catch(() => ({ data: { bus: null } })),
         api.get('/buses').catch(() => ({ data: { buses: [] } })),
-        api.get('/fuel/records').catch(() => ({ data: { records: [] } }))
+        api.get('/fuel/records').catch(() => ({ data: { records: [] } })),
+        api.get('/tickets/driver-status').catch(() => ({ data: null }))
       ]);
 
       const myBus = busRes.data?.bus || null;
       setAssignedBus(myBus);
       setAllBuses(busesRes.data?.buses || []);
       setRecords(recordsRes.data?.records || []);
+      setTicketStatus(ticketStatusRes.data || null);
       
       if (myBus && !formBusId) {
         setFormBusId(String(myBus.id));
@@ -84,6 +88,37 @@ const DriverDashboard = () => {
   useEffect(() => {
     fetchDriverData();
   }, []);
+
+  // Approved ticket calculation for QR
+  const approvedTickets = ticketStatus?.approved_tickets || [];
+  const activeApprovedTicket = approvedTickets.find(
+    t => t.qr_token && t.dispense_status !== 'DISPENSED'
+  ) || approvedTickets[0] || null;
+
+  const handleCopyToken = (token) => {
+    if (!token) return;
+    navigator.clipboard.writeText(token);
+    setCopiedToken(true);
+    setTimeout(() => setCopiedToken(false), 2000);
+  };
+
+  const formatExpiryTime = (isoString) => {
+    if (!isoString) return 'No expiry set';
+    try {
+      const d = new Date(isoString);
+      return d.toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true
+      }) + ' IST';
+    } catch {
+      return isoString;
+    }
+  };
 
   const handleLitresChange = (val) => {
     setFormLitres(val);
@@ -108,7 +143,6 @@ const DriverDashboard = () => {
     if (!file) return;
 
     setUploadingReceipt(true);
-    setOcrMessage('');
     setSubmitError('');
 
     const formData = new FormData();
@@ -120,26 +154,9 @@ const DriverDashboard = () => {
       });
 
       setReceiptFilename(res.data.bill_image_filename);
-      setReceiptHash(res.data.bill_image_hash || '');
-      
-      const extracted = res.data.ocr_extracted_data || {};
-      if (extracted.fuel_litres && !formLitres) {
-        handleLitresChange(String(extracted.fuel_litres));
-      }
-      if (extracted.rate_per_litre && !formRate) {
-        handleRateChange(String(extracted.rate_per_litre));
-      }
-      if (extracted.total_cost && !formCost) {
-        setFormCost(String(extracted.total_cost));
-      }
-      if (extracted.fuel_station_name && !formStation) {
-        setFormStation(extracted.fuel_station_name);
-      }
-      
-      setOcrMessage(res.data.ocr_message || 'Receipt uploaded and scanned successfully!');
     } catch (err) {
-      console.error('Receipt scan failed:', err);
-      setSubmitError(err.response?.data?.error || 'Failed to scan receipt image. Please enter details manually.');
+      console.error('Receipt upload failed:', err);
+      setSubmitError(err.response?.data?.error || 'Failed to upload receipt image. Please enter details manually.');
     } finally {
       setUploadingReceipt(false);
     }
@@ -170,7 +187,6 @@ const DriverDashboard = () => {
         fuel_station_name: formStation.trim(),
         fuel_type: formFuelType,
         bill_image_filename: receiptFilename,
-        bill_image_hash: receiptHash,
         bill_date: new Date().toISOString()
       };
 
@@ -181,8 +197,6 @@ const DriverDashboard = () => {
       setFormRate('');
       setFormCost('');
       setReceiptFilename('');
-      setReceiptHash('');
-      setOcrMessage('');
       
       fetchDriverData();
       
@@ -212,8 +226,6 @@ const DriverDashboard = () => {
 
   const approvedCount = approvedRecords.length;
   const pendingCount = pendingRecords.length;
-  const rejectedCount = rejectedRecords.length;
-  const correctionCount = correctionRecords.length;
 
   if (loading) {
     return (
@@ -227,29 +239,91 @@ const DriverDashboard = () => {
     <div className="space-y-4 sm:space-y-6 max-w-7xl mx-auto">
       {/* Top Banner / Welcome */}
       <div className="pb-1">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[11px] bg-[#541019] text-[#f6d782] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
-              Driver Portal
-            </span>
-            <span className="text-[11px] text-slate-400 font-mono">
-              Driver: {user?.full_name || user?.username}
-            </span>
-          </div>
-          <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 font-serif">
-            Driver Fuel Operations Dashboard
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            {assignedBus ? (
-              <span>Assigned Bus: <strong className="text-slate-800">{assignedBus.bus_number}</strong> ({assignedBus.registration_number} &bull; {assignedBus.model_name})</span>
-            ) : (
-              <span>Logged in as <strong>{user?.full_name || user?.username}</strong> &bull; Select vehicle when logging fuel refills</span>
-            )}
-          </p>
+        <div className="flex items-center gap-2 mb-1">
+          <span className="text-[11px] bg-[#541019] text-[#f6d782] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">
+            Driver Portal
+          </span>
+          <span className="text-[11px] text-slate-400 font-mono">
+            Driver: {user?.full_name || user?.username}
+          </span>
         </div>
+        <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 font-serif">
+          Driver Fuel Operations Dashboard
+        </h2>
+        <p className="text-xs text-slate-500 mt-0.5">
+          {assignedBus ? (
+            <span>Assigned Bus: <strong className="text-slate-800">{assignedBus.bus_number}</strong> ({assignedBus.registration_number} &bull; {assignedBus.model_name})</span>
+          ) : (
+            <span>Logged in as <strong>{user?.full_name || user?.username}</strong> &bull; Select vehicle when logging fuel refills</span>
+          )}
+        </p>
       </div>
 
-      {/* KPI Cards: Matching Admin Dashboard Color System */}
+      {/* Approved Fuel Ticket Banner */}
+      {activeApprovedTicket && (
+        <div className="bg-gradient-to-r from-amber-50 via-white to-amber-50/50 border border-amber-200 rounded-xl p-4 sm:p-5 shadow-sm relative overflow-hidden">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#541019] text-[#f6d782] flex items-center justify-center shrink-0 shadow-sm">
+                <Fuel className="w-5 h-5 text-[#f6d782]" />
+              </div>
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-serif font-bold text-slate-900 text-sm sm:text-base">
+                    Approved Fuel Authorization
+                  </span>
+                  <span className="font-mono text-xs font-bold text-[#541019] bg-[#541019]/10 px-2 py-0.5 rounded">
+                    {activeApprovedTicket.ticket_number}
+                  </span>
+                  {activeApprovedTicket.dispense_status === 'DISPENSED' ? (
+                    <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100/80 border border-emerald-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                      Dispensed ({activeApprovedTicket.dispensed_litres || activeApprovedTicket.approved_litres} L)
+                    </span>
+                  ) : (
+                    <span className="text-[11px] font-bold text-amber-800 bg-amber-100/80 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-amber-600" />
+                      Ready for Dispensing
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                  <span>Bus: <strong className="text-slate-900 font-mono">{activeApprovedTicket.bus_number}</strong></span>
+                  <span>Approved: <strong className="text-[#541019] font-bold">{activeApprovedTicket.approved_litres} L</strong> Diesel</span>
+                  {activeApprovedTicket.qr_expires_at && (
+                    <span className="text-slate-500">
+                      QR Expiry: <strong className="text-slate-700 font-medium">{formatExpiryTime(activeApprovedTicket.qr_expires_at)}</strong>
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
+              {activeApprovedTicket.qr_token && activeApprovedTicket.dispense_status !== 'DISPENSED' && (
+                <button
+                  type="button"
+                  onClick={() => setIsQrModalOpen(true)}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-[#541019] hover:bg-[#6b1420] text-[#f6d782] font-semibold text-xs sm:text-sm rounded-lg shadow-sm hover:shadow transition-all duration-150 cursor-pointer"
+                >
+                  <QrCode className="w-4 h-4 text-[#f6d782]" />
+                  <span>Show Petrol Bunk QR Code</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={fetchDriverData}
+                title="Refresh ticket status"
+                className="p-2.5 text-slate-500 hover:text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors shadow-2xs"
+              >
+                <RefreshCw className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           title="Diesel Spend"
@@ -281,284 +355,164 @@ const DriverDashboard = () => {
         />
       </div>
 
-      {/* Assigned Vehicle Details & Guidelines */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Assigned Bus Info Card */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-[#541019]/10 text-[#541019] flex items-center justify-center">
-                <Bus className="w-4 h-4 text-[#541019]" />
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm">Assigned Bus Information</h3>
-                <p className="text-[11px] text-slate-400">Current active bus assignment</p>
-              </div>
+      {/* Assigned Vehicle Details */}
+      <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
+        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#541019]/10 text-[#541019] flex items-center justify-center">
+              <Bus className="w-4 h-4 text-[#541019]" />
             </div>
-            {assignedBus && (
-              <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                {assignedBus.status || 'Active'}
-              </span>
-            )}
+            <div>
+              <h3 className="font-bold text-slate-900 text-sm">Assigned Bus Information</h3>
+              <p className="text-[11px] text-slate-400">Current active bus assignment</p>
+            </div>
           </div>
-
-          {assignedBus ? (
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">Bus Number</span>
-                <span className="font-mono font-bold text-slate-900 text-sm">{assignedBus.bus_number}</span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">Registration</span>
-                <span className="font-mono font-bold text-slate-900 text-sm">{assignedBus.registration_number}</span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">Model</span>
-                <span className="font-semibold text-slate-800">{assignedBus.model_name || 'Standard Bus'}</span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">Fuel Type</span>
-                <span className="font-semibold text-slate-800">{assignedBus.fuel_type || 'Diesel'}</span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">Current Odometer</span>
-                <span className="font-mono font-bold text-slate-900">
-                  {assignedBus.current_odometer ? `${Number(assignedBus.current_odometer).toLocaleString('en-IN')} km` : '120,415 km'}
-                </span>
-              </div>
-              <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
-                <span className="text-[10px] text-slate-400 font-bold uppercase block">Tank Capacity</span>
-                <span className="font-mono font-bold text-slate-900">{assignedBus.capacity_litres || 120} Litres</span>
-              </div>
-            </div>
-          ) : (
-            <p className="text-xs text-slate-400 italic py-4">No dedicated bus assigned. Select vehicle during fuel claim entry.</p>
+          {assignedBus && (
+            <span className="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+              {assignedBus.status || 'Active'}
+            </span>
           )}
         </div>
 
-        {/* Navigation & Fuel Policy Guidelines */}
-        <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4">
-          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-            <div className="w-8 h-8 rounded-lg bg-[#d8b15a]/20 text-[#541019] flex items-center justify-center">
-              <Fuel className="w-4 h-4 text-[#541019]" />
+        {assignedBus ? (
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Bus Number</span>
+              <span className="font-mono font-bold text-slate-900 text-sm">{assignedBus.bus_number}</span>
             </div>
-            <div>
-              <h3 className="font-bold text-slate-900 text-sm">Fuel Policy & Authorized Stations</h3>
-              <p className="text-[11px] text-slate-400">GM University Fleet Guidelines</p>
+            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Registration</span>
+              <span className="font-mono font-bold text-slate-900 text-sm">{assignedBus.registration_number}</span>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Model</span>
+              <span className="font-semibold text-slate-800">{assignedBus.model_name || 'Standard Bus'}</span>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Fuel Type</span>
+              <span className="font-semibold text-slate-800">{assignedBus.fuel_type || 'Diesel'}</span>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Current Odometer</span>
+              <span className="font-mono font-bold text-slate-900">
+                {assignedBus.current_odometer ? `${Number(assignedBus.current_odometer).toLocaleString('en-IN')} km` : '120,415 km'}
+              </span>
+            </div>
+            <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+              <span className="text-[10px] text-slate-400 font-bold uppercase block">Tank Capacity</span>
+              <span className="font-mono font-bold text-slate-900">{assignedBus.capacity_litres || 120} Litres</span>
             </div>
           </div>
-
-          <div className="space-y-3 text-xs">
-            <div className="p-3 bg-amber-50/70 border border-amber-200/60 rounded-lg text-amber-900 space-y-1">
-              <p className="font-bold text-[11px] flex items-center gap-1.5">
-                <span>📍</span> Authorized Bunks
-              </p>
-              <p className="text-[11px] leading-relaxed">
-                Refills are authorized at <strong>IOC Dealers, DSS Fuel Souk</strong> and campus-registered vendors. Ensure computer-generated receipts are collected.
-              </p>
-            </div>
-
-            <div className="p-3 bg-slate-50 border border-slate-200/80 rounded-lg text-slate-700 space-y-1">
-              <p className="font-bold text-[11px] text-slate-900">🧭 Navigation Notice</p>
-              <p className="text-[11px] text-slate-600 leading-relaxed">
-                Please use the navigation bar to access <strong>Bill Review</strong> (approval status & remarks) and <strong>My Submitted Fuel Bills</strong> (full fuel history & new claims).
-              </p>
-            </div>
-          </div>
-        </div>
+        ) : (
+          <p className="text-xs text-slate-400 italic py-4">No dedicated bus assigned. Select vehicle during fuel claim entry.</p>
+        )}
       </div>
 
-      {/* Submit Fuel Bill Modal */}
-      {isSubmitModalOpen && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      {/* Petrol Bunk QR Modal */}
+      {isQrModalOpen && activeApprovedTicket?.qr_token && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             {/* Modal Header */}
-            <div className="bg-[#541019] text-white p-4 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Fuel className="w-5 h-5 text-[#d8b15a]" />
-                <h3 className="font-bold text-sm sm:text-base font-serif">Submit New Fuel Bill</h3>
+            <div className="bg-gradient-to-r from-[#541019] to-[#3d0a11] text-white p-5 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-[#f6d782]">
+                  <QrCode className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base font-serif text-white">Petrol Bunk QR Code</h3>
+                  <p className="text-xs text-amber-200/90 font-sans">Authorized Fuel Dispensing Voucher</p>
+                </div>
               </div>
               <button
-                onClick={() => setIsSubmitModalOpen(false)}
-                className="p-1 rounded-lg hover:bg-white/10 text-rose-200 transition"
+                type="button"
+                onClick={() => setIsQrModalOpen(false)}
+                className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Modal Form */}
-            <form onSubmit={handleFormSubmit} className="p-4 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto text-xs">
-              {submitError && (
-                <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-semibold flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0" />
-                  <span>{submitError}</span>
+            {/* Modal Body */}
+            <div className="p-6 space-y-4">
+              {/* Ticket Details Summary */}
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Ticket Number</span>
+                  <span className="font-mono font-bold text-slate-900">{activeApprovedTicket.ticket_number}</span>
                 </div>
-              )}
-              {submitSuccess && (
-                <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{submitSuccess}</span>
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Vehicle</span>
+                  <span className="font-mono font-bold text-slate-900">{activeApprovedTicket.bus_number}</span>
                 </div>
-              )}
-
-              {/* Receipt Image Upload & OCR */}
-              <div className="space-y-1.5">
-                <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px]">
-                  1. Fuel Receipt Photo (Required)
-                </label>
-                <div className="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-[#541019] transition bg-slate-50 relative">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    onChange={handleReceiptFileChange}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                  />
-                  {uploadingReceipt ? (
-                    <div className="flex flex-col items-center justify-center gap-2 text-slate-600 py-2">
-                      <RefreshCw className="w-6 h-6 animate-spin text-[#541019]" />
-                      <span className="font-semibold text-xs">Scanning receipt with OCR AI...</span>
-                    </div>
-                  ) : receiptFilename ? (
-                    <div className="flex items-center justify-center gap-2 text-emerald-700 py-1">
-                      <CheckCircle2 className="w-5 h-5" />
-                      <span className="font-bold text-xs truncate max-w-[240px]">{receiptFilename}</span>
-                    </div>
-                  ) : (
-                    <div className="flex flex-col items-center justify-center gap-1.5 text-slate-500 py-1">
-                      <div className="flex items-center gap-2 text-[#541019]">
-                        <Camera className="w-5 h-5" />
-                        <span className="font-bold text-xs">Take Photo or Upload Receipt</span>
-                      </div>
-                      <span className="text-[10px] text-slate-400">JPG, PNG, WebP supported</span>
-                    </div>
-                  )}
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Approved Volume</span>
+                  <span className="font-bold text-[#541019] text-sm">{activeApprovedTicket.approved_litres} L Diesel</span>
                 </div>
-                {ocrMessage && (
-                  <p className="text-[11px] text-emerald-700 font-medium flex items-center gap-1 mt-1">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>{ocrMessage}</span>
-                  </p>
-                )}
-              </div>
-
-              {/* Bus Selection */}
-              <div className="space-y-1">
-                <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px]">
-                  2. Select Bus
-                </label>
-                <select
-                  required
-                  value={formBusId}
-                  onChange={(e) => setFormBusId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-[#541019] focus:outline-none"
-                >
-                  <option value="">-- Choose Bus --</option>
-                  {allBuses.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.bus_number} &bull; {b.registration_number} ({b.model_name || 'Bus'})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Litres and Rate */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px]">
-                    Fuel Litres (L)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="45.0"
-                    value={formLitres}
-                    onChange={(e) => handleLitresChange(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono bg-white focus:ring-2 focus:ring-[#541019] focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px]">
-                    Rate / Litre (₹)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="89.50"
-                    value={formRate}
-                    onChange={(e) => handleRateChange(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono bg-white focus:ring-2 focus:ring-[#541019] focus:outline-none"
-                  />
+                <div>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Valid Until</span>
+                  <span className="font-medium text-slate-700">{formatExpiryTime(activeApprovedTicket.qr_expires_at)}</span>
                 </div>
               </div>
 
-              {/* Total Cost & Current Odometer */}
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px]">
-                    Total Cost (₹)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    placeholder="4027.50"
-                    value={formCost}
-                    onChange={(e) => setFormCost(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono font-bold text-[#541019] bg-slate-50 focus:ring-2 focus:ring-[#541019] focus:outline-none"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px]">
-                    Current Odometer (km)
-                  </label>
-                  <input
-                    type="number"
-                    step="1"
-                    required
-                    placeholder="42500"
-                    value={formOdometer}
-                    onChange={(e) => setFormOdometer(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono bg-white focus:ring-2 focus:ring-[#541019] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Petrol Bunk Station Name */}
-              <div className="space-y-1">
-                <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px]">
-                  Fuel Station / Petrol Bunk Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Bharat Petroleum, NH-4 Toll Gate"
-                  value={formStation}
-                  onChange={(e) => setFormStation(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-2 focus:ring-[#541019] focus:outline-none"
+              {/* QR Code Container */}
+              <div className="bg-white border-2 border-slate-200 rounded-2xl p-5 flex flex-col items-center justify-center shadow-inner">
+                <QRCodeSVG
+                  value={activeApprovedTicket.qr_token}
+                  size={220}
+                  level="M"
+                  includeMargin={true}
+                  className="rounded-lg shadow-sm"
                 />
+                <div className="mt-3 flex items-center gap-1.5 text-xs text-slate-600 font-medium">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span>Present to Bunk Member for Scanning</span>
+                </div>
               </div>
 
-              {/* Submit Buttons */}
-              <div className="pt-2 flex gap-3">
-                <button
-                  type="button"
-                  onClick={() => setIsSubmitModalOpen(false)}
-                  className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 text-slate-700 font-bold hover:bg-slate-50 transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="flex-1 py-2.5 px-4 rounded-xl bg-[#541019] hover:bg-[#68131f] text-white font-bold transition shadow-md disabled:opacity-50"
-                >
-                  {submitting ? 'Submitting...' : 'Submit Claim'}
-                </button>
+              {/* Monospace Token & Copy Action */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                  <span>Cryptographic QR Token</span>
+                  <span className="text-[10px] text-slate-400 font-mono">Single-use</span>
+                </div>
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                  <div className="truncate flex-1">
+                    <span className="font-mono text-xs text-slate-700 truncate block select-all">
+                      {activeApprovedTicket.qr_token}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyToken(activeApprovedTicket.qr_token)}
+                    className="flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 transition-colors shrink-0 shadow-sm cursor-pointer"
+                  >
+                    {copiedToken ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className="text-emerald-600 font-bold">Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
-            </form>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="bg-slate-50 border-t border-slate-200 px-6 py-3.5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setIsQrModalOpen(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 transition-colors shadow-sm cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -570,9 +524,6 @@ const DriverDashboard = () => {
           record={selectedBillRecord}
           filename={selectedBillRecord?.bill_image_filename}
           referenceCode={selectedBillRecord?.reference_code}
-          ocrData={selectedBillRecord?.ocr_extracted_data}
-          ocrConfidence={selectedBillRecord?.ocr_confidence_score}
-          ocrStatus={selectedBillRecord?.ocr_status}
           onClose={() => setSelectedBillRecord(null)}
         />
       )}

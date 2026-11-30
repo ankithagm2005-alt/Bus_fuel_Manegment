@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import StatCard from '../components/StatCard';
 import DriverDashboard from './DriverDashboard';
 import { 
   Fuel, 
-  IndianRupee, 
-  ArrowRight
+  IndianRupee 
 } from 'lucide-react';
 
 const Dashboard = () => {
@@ -48,24 +46,13 @@ const Dashboard = () => {
   return (
     <div className="space-y-4 sm:space-y-6 max-w-7xl mx-auto">
       {/* Top Banner / Welcome */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1">
-        <div>
-          <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 font-serif">
-            Institutional Diesel Fleet Overview
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Current month approved Diesel expenditure and consumption across all college buses
-          </p>
-        </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto w-full sm:w-auto">
-          <Link
-            to="/requests"
-            className="w-full sm:w-auto justify-center flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#541019] hover:bg-[#68131f] text-white text-xs font-semibold shadow-sm transition active:scale-[0.98]"
-          >
-            <span>Review Queue</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
+      <div className="pb-1">
+        <h2 className="text-lg sm:text-xl md:text-2xl font-bold text-slate-900 font-serif">
+          Institutional Diesel Fleet Overview
+        </h2>
+        <p className="text-xs text-slate-500 mt-0.5">
+          Current month approved Diesel expenditure and consumption across all college buses
+        </p>
       </div>
 
       {/* KPI Cards: Only Diesel Spend and Diesel Consumed for Current Month */}

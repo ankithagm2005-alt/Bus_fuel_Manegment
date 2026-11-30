@@ -3,20 +3,19 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
-import DuplicateWarningAlert from '../components/DuplicateWarningAlert';
 import SecureBillModal from '../components/SecureBillModal';
+import { formatDateTimeIST } from '../utils/dateUtils';
 import { 
   ArrowLeft, 
   CheckCircle, 
   XCircle, 
   AlertCircle, 
   FileText, 
-  MapPin, 
   Gauge, 
   Fuel, 
-  User, 
   Bus as BusIcon,
   ShieldAlert,
+  ShieldCheck,
   Info,
   AlertTriangle
 } from 'lucide-react';
@@ -54,7 +53,7 @@ const FuelDetailReview = () => {
     fetchDetail();
   }, [id]);
 
-  const canPerformAction = user?.role === 'ADMIN' || (user?.role === 'VC' && policies?.vc_can_approve);
+  const canPerformAction = user?.role === 'ADMIN';
 
   const handleApprove = async () => {
     setActionLoading(true);
@@ -159,7 +158,7 @@ const FuelDetailReview = () => {
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
               Submitted by Driver <strong className="text-slate-800">{record.driver_name}</strong> for{' '}
               <strong className="text-slate-800">{record.bus_number}</strong> on{' '}
-              {record.bill_date ? new Date(record.bill_date).toLocaleString() : '—'}
+              <span className="font-semibold text-slate-700">{formatDateTimeIST(record.bill_date)}</span>
             </p>
           </div>
         </div>
@@ -201,23 +200,57 @@ const FuelDetailReview = () => {
         </div>
       )}
 
-      {/* Duplicate / Odometer Warning Banner if flagged */}
-      {record.duplicate_flag && (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-3 shadow-sm">
-          <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
-          <div>
-            <h4 className="font-bold text-amber-950 text-sm">Reviewer Advisory Warning</h4>
-            <p className="mt-0.5 leading-relaxed font-mono">
-              {record.duplicate_warning_details || 'Duplicate submission criteria triggered. Please inspect receipt image.'}
-            </p>
-          </div>
-        </div>
-      )}
-
       {/* Main Grid Inspection */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
-        {/* Left 2 Cols: Financial, Odometer & Telemetry Details */}
+        {/* Left 2 Cols: Financial, Odometer & Sequential Analysis Details */}
         <div className="lg:col-span-2 space-y-5 sm:space-y-6 min-w-0">
+          {/* Card: Petrol Bunk 3-Way Reconciliation */}
+          {record.bunk_dispensed_litres != null && (
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+              <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2 flex items-center justify-between">
+                <span className="flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  <span>Petrol Bunk Dispense Verification</span>
+                </span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  record.fuel_litres <= record.bunk_dispensed_litres 
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
+                    : 'bg-rose-50 text-rose-700 border border-rose-200'
+                }`}>
+                  {record.fuel_litres <= record.bunk_dispensed_litres ? 'Verified Match' : 'Discrepancy Detected'}
+                </span>
+              </h3>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="bg-slate-50 p-3 rounded-lg border border-slate-200">
+                  <span className="text-slate-500 block text-[10px] uppercase font-bold">Approved Max Limit</span>
+                  <span className="text-sm font-bold text-slate-800 mt-1 block">
+                    {record.ticket_requested_litres ? `${record.ticket_requested_litres} L` : '—'}
+                  </span>
+                  <span className="text-[10px] text-slate-400">Admin Approved Ticket</span>
+                </div>
+                <div className="bg-emerald-50/70 p-3 rounded-lg border border-emerald-200">
+                  <span className="text-emerald-800 block text-[10px] uppercase font-bold">Bunk Confirmed</span>
+                  <span className="text-sm font-bold text-emerald-700 mt-1 block">
+                    {record.bunk_dispensed_litres} L
+                  </span>
+                  <span className="text-[10px] text-emerald-600 truncate block">
+                    {record.bunk_station_name || 'Station Operator'}
+                  </span>
+                </div>
+                <div className="bg-blue-50/70 p-3 rounded-lg border border-blue-200">
+                  <span className="text-blue-800 block text-[10px] uppercase font-bold">Driver Billed</span>
+                  <span className="text-sm font-bold text-blue-800 mt-1 block">
+                    {record.fuel_litres} L
+                  </span>
+                  <span className="text-[10px] text-blue-600">
+                    Receipt Claimed
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Card: Fuel Transaction Metrics */}
           <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
             <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2 flex items-center gap-2">
@@ -261,7 +294,7 @@ const FuelDetailReview = () => {
               </p>
               <p className="text-slate-600">
                 <strong className="text-slate-800">Bill Date:</strong>{' '}
-                {record.bill_date ? new Date(record.bill_date).toLocaleString() : '—'}
+                <span className="font-semibold text-slate-800">{formatDateTimeIST(record.bill_date)}</span>
               </p>
               <p className="text-slate-600">
                 <strong className="text-slate-800">Dispensed Fuel Type:</strong>{' '}
@@ -307,16 +340,16 @@ const FuelDetailReview = () => {
             </div>
 
             {/* Economy evaluation or Insufficient Data notification */}
-            {record.mileage_kmpl ? (
+            {(record.calculated_kmpl || record.mileage_kmpl) ? (
               <div className="p-3.5 sm:p-4 rounded-xl border border-emerald-200 bg-emerald-50/60 text-xs space-y-1">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-emerald-950">Calculated Fuel Economy:</span>
                   <span className="text-base sm:text-lg font-bold font-mono text-emerald-900">
-                    {record.mileage_kmpl} {economyUnit}
+                    {record.calculated_kmpl ?? record.mileage_kmpl} {economyUnit}
                   </span>
                 </div>
                 <p className="text-[11px] text-emerald-800 leading-relaxed">
-                  Formula: {record.distance_travelled_km} km distance ÷ {record.fuel_litres} {unitLabel} fuel consumed = {record.mileage_kmpl} {economyUnit}.
+                  Formula: {record.distance_travelled_km} km distance ÷ {record.fuel_litres} {unitLabel} fuel consumed = {record.calculated_kmpl ?? record.mileage_kmpl} {economyUnit}.
                 </p>
               </div>
             ) : (
@@ -330,51 +363,6 @@ const FuelDetailReview = () => {
                 </p>
               </div>
             )}
-          </div>
-
-          {/* Card: GPS Geofence Verification */}
-          <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2 flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-emerald-600" />
-                <span>GPS Location Verification</span>
-              </span>
-              <span className={`text-[11px] px-2.5 py-0.5 rounded-full font-semibold ${
-                record.is_gps_verified ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700'
-              }`}>
-                {record.is_gps_verified ? '✓ Geofence Verified' : 'Geofence Inactive (Coordinates Unverified)'}
-              </span>
-            </h3>
-
-            <div className="text-xs space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                <div>
-                  <span className="text-slate-500 block text-[11px]">Submitted Coordinates:</span>
-                  <span className="font-mono text-slate-800 break-all">
-                    {record.submission_latitude && record.submission_longitude
-                      ? `${record.submission_latitude.toFixed(6)}, ${record.submission_longitude.toFixed(6)}`
-                      : 'Not recorded by device'}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block text-[11px]">Nearest Approved Bunk:</span>
-                  <span className="text-slate-800 font-medium">
-                    {record.gps_nearest_bunk_name || 'None within registered locations'}
-                  </span>
-                </div>
-              </div>
-
-              {record.gps_distance_meters !== null && (
-                <p className="text-slate-600 text-xs pt-1 border-t border-slate-50">
-                  Distance to authorized station:{' '}
-                  <strong className="text-slate-900 font-mono">
-                    {record.gps_distance_meters > 1000
-                      ? `${(record.gps_distance_meters / 1000).toFixed(2)} km`
-                      : `${record.gps_distance_meters} meters`}
-                  </strong>
-                </p>
-              )}
-            </div>
           </div>
         </div>
 
@@ -418,12 +406,18 @@ const FuelDetailReview = () => {
               </h3>
               <p className="text-slate-600">
                 Reviewed by <strong className="text-slate-900">{record.reviewer_name}</strong> on{' '}
-                {new Date(record.reviewed_at).toLocaleString()}
+                <span className="font-semibold text-slate-800">{formatDateTimeIST(record.reviewed_at)}</span>
               </p>
               {record.admin_remarks && (
                 <div className="bg-white p-2.5 rounded border border-slate-200 mt-2">
                   <span className="font-semibold text-slate-700 block mb-0.5">Admin Remarks:</span>
                   <span className="text-slate-600">{record.admin_remarks}</span>
+                </div>
+              )}
+              {record.vc_remarks && (
+                <div className="bg-white p-2.5 rounded border border-slate-200 mt-2">
+                  <span className="font-semibold text-slate-700 block mb-0.5">VC Remarks:</span>
+                  <span className="text-slate-600">{record.vc_remarks}</span>
                 </div>
               )}
               {record.correction_notes && (
@@ -435,7 +429,7 @@ const FuelDetailReview = () => {
             </div>
           )}
 
-          {/* Action Center */}
+          {/* Action Center (Available to Admin) */}
           <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
             <h3 className="font-bold text-slate-900 text-sm border-b border-slate-100 pb-2 flex items-center justify-between">
               <span>Approval Action Center</span>
@@ -444,15 +438,14 @@ const FuelDetailReview = () => {
               </span>
             </h3>
 
-            {/* Check if VC is read-only */}
             {!canPerformAction ? (
               <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-900 space-y-1">
                 <div className="flex items-center gap-1.5 font-bold">
                   <ShieldAlert className="w-4 h-4 text-amber-700" />
-                  <span>Executive Auditor Mode (Read-Only)</span>
+                  <span>Access Restricted (Read-Only)</span>
                 </div>
                 <p className="text-[11px] text-amber-800">
-                  College governance policy sets Vice Chancellor access to read-only audit. Action buttons are disabled.
+                  Only Administrator can perform review actions.
                 </p>
               </div>
             ) : record.status === 'APPROVED' ? (
@@ -495,11 +488,9 @@ const FuelDetailReview = () => {
       <SecureBillModal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
+        record={record}
         filename={record.bill_image_filename}
         referenceCode={record.reference_code}
-        ocrData={record.ocr_extracted_data}
-        ocrConfidence={record.ocr_confidence_score}
-        ocrStatus={record.ocr_status}
       />
 
       {/* Action Dialog Modals */}

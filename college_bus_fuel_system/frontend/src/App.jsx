@@ -12,12 +12,15 @@ import FuelRequests from './pages/FuelRequests';
 import FuelDetailReview from './pages/FuelDetailReview';
 import DriverBills from './pages/DriverBills';
 import FleetManagement from './pages/FleetManagement';
-import ApprovedBunks from './pages/ApprovedBunks';
 import UserManagement from './pages/UserManagement';
 import AnalyticsReports from './pages/AnalyticsReports';
 import AuditLogs from './pages/AuditLogs';
 import DriverBillReview from './pages/DriverBillReview';
 import DriverMyBills from './pages/DriverMyBills';
+import SubmitFuelBill from './pages/SubmitFuelBill';
+import RaiseFuelTicket from './pages/RaiseFuelTicket';
+import FuelTickets from './pages/FuelTickets';
+import BunkDashboard from './pages/BunkDashboard';
 
 const AppLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -50,19 +53,37 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/initial-setup" element={<InitialSetup />} />
 
-          {/* Protected Routes for Admin, VC, & Driver */}
+          {/* Dedicated Petrol Bunk Operator Route */}
+          <Route
+            path="/bunk-dashboard"
+            element={
+              <ProtectedRoute allowedRoles={['PETROL_BUNK', 'ADMIN']}>
+                <BunkDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Protected Routes for Admin & Driver */}
           <Route
             element={
-              <ProtectedRoute allowedRoles={['ADMIN', 'VC', 'DRIVER']}>
+              <ProtectedRoute allowedRoles={['ADMIN', 'DRIVER']}>
                 <AppLayout />
               </ProtectedRoute>
             }
           >
             <Route path="/" element={<Dashboard />} />
             <Route
+              path="/tickets"
+              element={
+                <ProtectedRoute allowedRoles={['ADMIN']}>
+                  <FuelTickets />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/requests"
               element={
-                <ProtectedRoute allowedRoles={['ADMIN', 'VC']}>
+                <ProtectedRoute allowedRoles={['ADMIN']}>
                   <FuelRequests />
                 </ProtectedRoute>
               }
@@ -70,7 +91,7 @@ function App() {
             <Route
               path="/requests/:id"
               element={
-                <ProtectedRoute allowedRoles={['ADMIN', 'VC']}>
+                <ProtectedRoute allowedRoles={['ADMIN']}>
                   <FuelDetailReview />
                 </ProtectedRoute>
               }
@@ -78,7 +99,7 @@ function App() {
             <Route
               path="/drivers"
               element={
-                <ProtectedRoute allowedRoles={['ADMIN', 'VC']}>
+                <ProtectedRoute allowedRoles={['ADMIN']}>
                   <DriverBills />
                 </ProtectedRoute>
               }
@@ -86,9 +107,25 @@ function App() {
             
             {/* Driver Navigation Pages */}
             <Route
+              path="/raise-ticket"
+              element={
+                <ProtectedRoute allowedRoles={['DRIVER', 'ADMIN']}>
+                  <RaiseFuelTicket />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/submit-bill"
+              element={
+                <ProtectedRoute allowedRoles={['DRIVER', 'ADMIN']}>
+                  <SubmitFuelBill />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/bill-review"
               element={
-                <ProtectedRoute allowedRoles={['DRIVER', 'ADMIN', 'VC']}>
+                <ProtectedRoute allowedRoles={['DRIVER', 'ADMIN']}>
                   <DriverBillReview />
                 </ProtectedRoute>
               }
@@ -96,7 +133,15 @@ function App() {
             <Route
               path="/my-bills"
               element={
-                <ProtectedRoute allowedRoles={['DRIVER', 'ADMIN', 'VC']}>
+                <ProtectedRoute allowedRoles={['DRIVER', 'ADMIN']}>
+                  <DriverMyBills />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/driver-bills"
+              element={
+                <ProtectedRoute allowedRoles={['DRIVER', 'ADMIN']}>
                   <DriverMyBills />
                 </ProtectedRoute>
               }
@@ -108,14 +153,6 @@ function App() {
               element={
                 <ProtectedRoute allowedRoles={['ADMIN']}>
                   <FleetManagement />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/bunks"
-              element={
-                <ProtectedRoute allowedRoles={['ADMIN']}>
-                  <ApprovedBunks />
                 </ProtectedRoute>
               }
             />
@@ -138,7 +175,7 @@ function App() {
               }
             />
 
-            {/* Admin and VC shared Reports */}
+            {/* Admin Analytics & Reports */}
             <Route path="/analytics" element={<AnalyticsReports />} />
           </Route>
 

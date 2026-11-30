@@ -19,7 +19,9 @@ const FleetManagement = () => {
     fuel_type: 'DIESEL',
     current_odometer: 0,
     assigned_driver_id: '',
-    status: 'ACTIVE'
+    status: 'ACTIVE',
+    starting_point: '',
+    ending_point: ''
   });
 
   const fetchData = async () => {
@@ -52,7 +54,9 @@ const FleetManagement = () => {
       fuel_type: 'DIESEL',
       current_odometer: 0,
       assigned_driver_id: '',
-      status: 'ACTIVE'
+      status: 'ACTIVE',
+      starting_point: '',
+      ending_point: ''
     });
     setModalOpen(true);
   };
@@ -67,7 +71,9 @@ const FleetManagement = () => {
       fuel_type: bus.fuel_type,
       current_odometer: bus.current_odometer,
       assigned_driver_id: bus.assigned_driver_id || '',
-      status: bus.status
+      status: bus.status,
+      starting_point: bus.starting_point || '',
+      ending_point: bus.ending_point || ''
     });
     setModalOpen(true);
   };
@@ -80,7 +86,9 @@ const FleetManagement = () => {
         ...formData,
         fuel_tank_capacity: parseFloat(formData.fuel_tank_capacity),
         current_odometer: parseFloat(formData.current_odometer),
-        assigned_driver_id: formData.assigned_driver_id ? parseInt(formData.assigned_driver_id) : null
+        assigned_driver_id: formData.assigned_driver_id ? parseInt(formData.assigned_driver_id) : null,
+        starting_point: formData.starting_point?.trim() || null,
+        ending_point: formData.ending_point?.trim() || null
       };
 
       if (editingBus) {
@@ -202,6 +210,15 @@ const FleetManagement = () => {
                   </div>
                 </div>
 
+                {(bus.starting_point || bus.ending_point) && (
+                  <div className="text-[11px] text-slate-600 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-100 flex items-center gap-1.5">
+                    <span className="font-semibold text-slate-500">Route:</span>
+                    <span className="font-medium text-slate-800">{bus.starting_point || 'Start'}</span>
+                    <span className="text-slate-400">&rarr;</span>
+                    <span className="font-medium text-slate-800">{bus.ending_point || 'End'}</span>
+                  </div>
+                )}
+
                 <div className="flex items-center justify-between text-xs text-slate-500 font-mono px-1">
                   <span className="flex items-center gap-1">
                     <Gauge className="w-3.5 h-3.5 text-slate-400" />
@@ -224,6 +241,7 @@ const FleetManagement = () => {
                 <th className="py-3 px-4">Bus Label</th>
                 <th className="py-3 px-4">Registration #</th>
                 <th className="py-3 px-4">Model & Fuel</th>
+                <th className="py-3 px-4">Route</th>
                 <th className="py-3 px-4">Tank Capacity</th>
                 <th className="py-3 px-4">Odometer</th>
                 <th className="py-3 px-4">Assigned Driver</th>
@@ -234,13 +252,13 @@ const FleetManagement = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan="8" className="text-center py-10 text-slate-500">
+                  <td colSpan="9" className="text-center py-10 text-slate-500">
                     Loading bus fleet...
                   </td>
                 </tr>
               ) : buses.length === 0 ? (
                 <tr>
-                  <td colSpan="8" className="text-center py-10 text-slate-400">
+                  <td colSpan="9" className="text-center py-10 text-slate-400">
                     No buses configured in the college fleet yet. Click "Add Vehicle" above.
                   </td>
                 </tr>
@@ -254,6 +272,17 @@ const FleetManagement = () => {
                     <td className="py-3 px-4">
                       <p className="font-medium text-slate-800">{bus.model_name || 'Standard Bus'}</p>
                       <p className="text-[10px] text-slate-500">{bus.fuel_type}</p>
+                    </td>
+                    <td className="py-3 px-4">
+                      {bus.starting_point || bus.ending_point ? (
+                        <div className="text-slate-800 font-medium text-xs">
+                          <span>{bus.starting_point || 'Start'}</span>
+                          <span className="text-slate-400 mx-1.5">&rarr;</span>
+                          <span>{bus.ending_point || 'End'}</span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-400 italic">Not set</span>
+                      )}
                     </td>
                     <td className="py-3 px-4 text-slate-700">{bus.fuel_tank_capacity} L</td>
                     <td className="py-3 px-4 font-mono font-semibold text-slate-900">
@@ -377,6 +406,29 @@ const FleetManagement = () => {
                   <option value="MAINTENANCE">MAINTENANCE (Workshop)</option>
                   <option value="INACTIVE">INACTIVE (Decommissioned)</option>
                 </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Starting Point</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., Campus North Gate"
+                    value={formData.starting_point}
+                    onChange={(e) => setFormData({ ...formData, starting_point: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#541019] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Ending Point</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., City Central Depot"
+                    value={formData.ending_point}
+                    onChange={(e) => setFormData({ ...formData, ending_point: e.target.value })}
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-[#541019] focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">

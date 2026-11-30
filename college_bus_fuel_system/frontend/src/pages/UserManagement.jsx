@@ -94,7 +94,7 @@ const UserManagement = () => {
             Personnel & Role Management
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Safely provision Drivers, Vice-Chancellor auditors, and Fleet Administrators
+            Safely provision Drivers and Fleet Administrators
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto w-full sm:w-auto">
@@ -245,8 +245,8 @@ const UserManagement = () => {
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                         u.role === 'ADMIN'
                           ? 'bg-rose-50 text-[#541019] border border-rose-200'
-                          : u.role === 'VC'
-                          ? 'bg-purple-50 text-purple-700 border border-purple-200'
+                          : u.role === 'PETROL_BUNK'
+                          ? 'bg-amber-50 text-amber-800 border border-amber-300'
                           : 'bg-blue-50 text-blue-700 border border-blue-200'
                       }`}>
                         {u.role}
@@ -329,8 +329,8 @@ const UserManagement = () => {
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-[#541019] focus:outline-none"
                   >
                     <option value="DRIVER">DRIVER</option>
-                    <option value="VC">VICE-CHANCELLOR (Auditor)</option>
                     <option value="ADMIN">ADMINISTRATOR</option>
+                    <option value="PETROL_BUNK">PETROL BUNK OPERATOR</option>
                   </select>
                 </div>
               </div>

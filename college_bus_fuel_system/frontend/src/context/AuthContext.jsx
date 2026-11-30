@@ -17,12 +17,29 @@ export const AuthProvider = ({ children }) => {
   const [policies, setPolicies] = useState(() => {
     try {
       const saved = localStorage.getItem('college_fuel_policies');
-      return saved && saved !== 'undefined' ? JSON.parse(saved) : { vc_can_approve: false };
+      return saved && saved !== 'undefined' ? JSON.parse(saved) : {};
     } catch (_) {
-      return { vc_can_approve: false };
+      return {};
     }
   });
   const [loading, setLoading] = useState(() => Boolean(localStorage.getItem('college_fuel_token')));
+
+  useEffect(() => {
+    const handleStorageChange = (e) => {
+      if (e.key === 'college_fuel_token' || e.key === 'college_fuel_user') {
+        const storedToken = localStorage.getItem('college_fuel_token');
+        const storedUser = localStorage.getItem('college_fuel_user');
+        setToken(storedToken || null);
+        try {
+          setUser(storedUser && storedUser !== 'undefined' ? JSON.parse(storedUser) : null);
+        } catch (_) {
+          setUser(null);
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, []);
 
   useEffect(() => {
     const verifySession = async () => {
@@ -30,9 +47,9 @@ export const AuthProvider = ({ children }) => {
         try {
           const res = await api.get('/auth/me');
           setUser(res.data.user);
-          setPolicies(res.data.policies || { vc_can_approve: false });
+          setPolicies(res.data.policies || {});
           localStorage.setItem('college_fuel_user', JSON.stringify(res.data.user));
-          localStorage.setItem('college_fuel_policies', JSON.stringify(res.data.policies || { vc_can_approve: false }));
+          localStorage.setItem('college_fuel_policies', JSON.stringify(res.data.policies || {}));
         } catch (err) {
           logout();
         }
@@ -45,16 +62,16 @@ export const AuthProvider = ({ children }) => {
   const login = (authToken, authUser, authPolicies) => {
     setToken(authToken);
     setUser(authUser);
-    setPolicies(authPolicies || { vc_can_approve: false });
+    setPolicies(authPolicies || {});
     localStorage.setItem('college_fuel_token', authToken);
     localStorage.setItem('college_fuel_user', JSON.stringify(authUser));
-    localStorage.setItem('college_fuel_policies', JSON.stringify(authPolicies || { vc_can_approve: false }));
+    localStorage.setItem('college_fuel_policies', JSON.stringify(authPolicies || {}));
   };
 
   const logout = () => {
     setToken(null);
     setUser(null);
-    setPolicies({ vc_can_approve: false });
+    setPolicies({});
     localStorage.removeItem('college_fuel_token');
     localStorage.removeItem('college_fuel_user');
     localStorage.removeItem('college_fuel_policies');

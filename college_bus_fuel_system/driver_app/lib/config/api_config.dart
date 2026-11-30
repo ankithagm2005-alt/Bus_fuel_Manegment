@@ -5,7 +5,8 @@ class ApiConfig {
   // Configurable base URL
   static String get baseUrl {
     if (kIsWeb) {
-      return '${Uri.base.origin}/api';
+      // For Chrome/Web running on the same PC as the backend, connect to localhost port 5000
+      return 'http://127.0.0.1:5000/api';
     }
     try {
       if (Platform.isAndroid) {
@@ -22,6 +23,10 @@ class ApiConfig {
 
   // Buses
   static String get myAssignedBus => '$baseUrl/buses/my-assigned';
+
+  // Fuel tickets
+  static String get tickets => '$baseUrl/tickets';
+  static String get driverTicketStatus => '$baseUrl/tickets/driver-status';
 
   // Fuel entries
   static String get scanReceipt => '$baseUrl/fuel/scan-receipt';

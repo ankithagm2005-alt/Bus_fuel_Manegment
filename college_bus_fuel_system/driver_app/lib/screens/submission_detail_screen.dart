@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 import '../models/fuel_entry_model.dart';
 import '../widgets/status_pill.dart';
 import 'correction_screen.dart';
@@ -131,6 +130,8 @@ class SubmissionDetailScreen extends StatelessWidget {
                   _buildDataRow('Rate / Litre', '₹ ${record.ratePerLitre.toStringAsFixed(2)}'),
                   _buildDataRow('Total Amount', '₹ ${record.totalCost.toStringAsFixed(2)}', isBold: true),
                   _buildDataRow('Odometer Reading', '${record.odometerReading.toStringAsFixed(0)} km'),
+                  if (record.mileageKmpl != null)
+                    _buildDataRow('Calculated Mileage', '${record.mileageKmpl!.toStringAsFixed(2)} km/L', isBold: true),
                   _buildDataRow('GPS Geofence', record.isGpsVerified ? 'Verified' : 'Unverified'),
                   if (record.billDate != null)
                     _buildDataRow('Receipt Date', record.billDate!.toLocal().toString().split('.')[0]),

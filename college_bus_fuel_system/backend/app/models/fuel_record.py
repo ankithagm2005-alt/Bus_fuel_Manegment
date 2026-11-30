@@ -1,11 +1,13 @@
 from datetime import datetime
 from app.extensions import db
+from app.utils.timezone_helpers import format_iso_utc, format_ist_datetime, format_ist_date, format_ist_time
 
 class FuelRecord(db.Model):
     __tablename__ = 'fuel_records'
 
     id = db.Column(db.Integer, primary_key=True)
     reference_code = db.Column(db.String(40), unique=True, nullable=False, index=True)
+    ticket_id = db.Column(db.Integer, db.ForeignKey('fuel_tickets.id'), unique=True, nullable=True)
     bus_id = db.Column(db.Integer, db.ForeignKey('buses.id'), nullable=False, index=True)
     driver_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
     
@@ -18,29 +20,11 @@ class FuelRecord(db.Model):
     fuel_type = db.Column(db.String(20), nullable=False, default='DIESEL')
     bill_date = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
 
-    # Secure Storage & Image Integrity
+    # Secure Storage & Receipt Image
     bill_image_filename = db.Column(db.String(255), nullable=False)
-    bill_image_hash = db.Column(db.String(64), nullable=True, index=True)
-    
-    # OCR Extraction State
-    ocr_extracted_data = db.Column(db.JSON, nullable=True)
-    ocr_confidence_score = db.Column(db.Numeric(5, 2), default=0.0)
-    ocr_status = db.Column(db.String(40), default='MANUAL_FALLBACK')
-    
-    # GPS Check
-    submission_latitude = db.Column(db.Numeric(10, 8), nullable=True)
-    submission_longitude = db.Column(db.Numeric(11, 8), nullable=True)
-    gps_nearest_bunk_id = db.Column(db.Integer, nullable=True)
-    gps_distance_meters = db.Column(db.Numeric(10, 2), nullable=True)
-    is_gps_verified = db.Column(db.Boolean, default=False)
-    
-    # Duplicate Screening (Warning Flag for Reviewer)
-    duplicate_flag = db.Column(db.Boolean, default=False)
-    duplicate_warning_details = db.Column(db.Text, nullable=True)
-    duplicate_matched_id = db.Column(db.Integer, db.ForeignKey('fuel_records.id'), nullable=True)
     
     # Approval Workflow
-    status = db.Column(db.String(30), default='PENDING', index=True) # PENDING, APPROVED, REJECTED, CORRECTION_REQUIRED
+    status = db.Column(db.String(30), default='PENDING', index=True)  # PENDING, APPROVED, REJECTED, CORRECTION_REQUIRED
     admin_remarks = db.Column(db.Text, nullable=True)
     vc_remarks = db.Column(db.Text, nullable=True)
     correction_notes = db.Column(db.Text, nullable=True)
@@ -57,6 +41,7 @@ class FuelRecord(db.Model):
 
     # Relationships
     reviewer = db.relationship('User', foreign_keys=[reviewed_by], lazy=True)
+    ticket = db.relationship('FuelTicket', foreign_keys=[ticket_id], backref=db.backref('fuel_record', uselist=False), lazy=True)
 
     def to_dict(self):
         bus_fuel = self.bus.fuel_type if self.bus else None
@@ -69,6 +54,8 @@ class FuelRecord(db.Model):
         return {
             'id': self.id,
             'reference_code': self.reference_code,
+            'ticket_id': self.ticket_id,
+            'ticket_number': self.ticket.ticket_number if self.ticket else None,
             'bus_id': self.bus_id,
             'bus_number': self.bus.bus_number if self.bus else None,
             'bus_registration': self.bus.registration_number if self.bus else None,
@@ -84,29 +71,23 @@ class FuelRecord(db.Model):
             'fuel_station_name': self.fuel_station_name,
             'fuel_type': self.fuel_type or bus_fuel or 'DIESEL',
             'fuel_type_mismatch': mismatch,
-            'bill_date': self.bill_date.isoformat() if self.bill_date else None,
+            'bill_date': format_iso_utc(self.bill_date),
+            'bill_date_ist': format_ist_datetime(self.bill_date),
+            'formatted_date': format_ist_date(self.bill_date),
+            'formatted_time': format_ist_time(self.bill_date),
+            'formatted_datetime': format_ist_datetime(self.bill_date),
             'bill_image_filename': self.bill_image_filename,
-            'ocr_extracted_data': self.ocr_extracted_data,
-            'ocr_confidence_score': float(self.ocr_confidence_score) if self.ocr_confidence_score else 0.0,
-            'ocr_status': self.ocr_status,
-            'submission_latitude': float(self.submission_latitude) if self.submission_latitude else None,
-            'submission_longitude': float(self.submission_longitude) if self.submission_longitude else None,
-            'gps_nearest_bunk_id': self.gps_nearest_bunk_id,
-            'gps_nearest_bunk_name': self.fuel_station_name,
-            'gps_distance_meters': float(self.gps_distance_meters) if self.gps_distance_meters else None,
-            'is_gps_verified': self.is_gps_verified,
-            'duplicate_flag': self.duplicate_flag,
-            'duplicate_warning_details': self.duplicate_warning_details,
-            'duplicate_matched_id': self.duplicate_matched_id,
             'status': self.status,
             'admin_remarks': self.admin_remarks,
             'vc_remarks': self.vc_remarks,
             'correction_notes': self.correction_notes,
             'reviewed_by': self.reviewed_by,
             'reviewer_name': self.reviewer.full_name if self.reviewer else None,
-            'reviewed_at': self.reviewed_at.isoformat() if self.reviewed_at else None,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+            'reviewed_at': format_iso_utc(self.reviewed_at),
+            'reviewed_at_ist': format_ist_datetime(self.reviewed_at),
+            'created_at': format_iso_utc(self.created_at),
+            'created_at_ist': format_ist_datetime(self.created_at),
+            'updated_at': format_iso_utc(self.updated_at),
             'mileage_kmpl': float(self.calculated_kmpl) if self.calculated_kmpl is not None else None,
             'is_mileage_reliable': bool(self.is_mileage_reliable) if self.is_mileage_reliable is not None else False
         }

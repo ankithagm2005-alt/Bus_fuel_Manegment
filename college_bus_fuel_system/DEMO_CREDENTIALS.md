@@ -9,20 +9,27 @@
 
 | Role | Username | Full Name | Official Email | Demo Password | Purpose / Access |
 |---|---|---|---|---|---|
-| **Fleet Administrator** | `admin` | System Administrator | `admin@college.edu` | *(Your original admin password)* | Full management, fleet register, user accounts, approvals, bunk settings |
-| **Vice-Chancellor Auditor** | `vc_office` | Prof. K. R. Sharma | `vc@college.edu` | `DemoAuditor#2026` | Institutional oversight, audit trail, read-only analytics |
+| **Fleet Administrator** | `admin` | System Administrator | `admin@gmu.edu.in` | `admin123` *(or `Admin#123`)* | Full management, fleet register, user accounts, approvals (tickets & bills), bunk settings, reports |
+| *Decommissioned Role* | `vc` *(Historical)* | Prof. K. R. Sharma | `vc@gmu.edu.in` | *Decommissioned* | Historical audit records preserved; active administrative access consolidated to Administrator |
 
 ---
 
-## 2. Five Demo Driver Accounts & Vehicle Allocations
+## 2. Sample Demo Driver Accounts (driver1 – driver10)
 
-| Driver ID | Username | Driver Name | Contact | Assigned Bus | Reg. Number | Model | Fuel Type | Tank | Initial Odometer | Demo Password |
-|---|---|---|---|---|---|---|---|---|---|---|
-| **1** | `driver1` | Driver One *(Existing)* | — | `bus20` | `KA-01-AK2528` | Tata Starbus | DIESEL | 150 L | 120,415 km | *(Original password)* |
-| **2** | `driver2` | Rajesh Kumar | +91 98450 11002 | `bus04` | `KA-01-BK1044` | Ashok Leyland Viking | DIESEL | 160 L | 84,740 km | `DemoDriver#2026` |
-| **3** | `driver3` | Suresh Nair | +91 98450 11003 | `bus09` | `KA-01-CK2009` | Eicher Skyline Pro | CNG | 140 kg | 62,705 km | `DemoDriver#2026` |
-| **4** | `driver4` | Anand Sharma | +91 98450 11004 | `bus14` | `KA-01-DK3014` | BharatBenz 1017 | DIESEL | 180 L | 47,780 km | `DemoDriver#2026` |
-| **5** | `driver5` | Vikram Patil | +91 98450 11005 | `bus27` | `KA-01-EK4027` | Force Traveller | DIESEL | 90 L | 31,380 km | `DemoDriver#2026` |
+> **Common Driver Password:** `DemoDriver#2026`
+
+| Driver ID | Username | Driver Name | Contact | Assigned Bus | Reg. Number | Model | Fuel Type | Demo Password |
+|---|---|---|---|---|---|---|---|---|
+| **1** | `driver1` | Ramesh N. Gowda | +91 98450 11001 | `bus20` | `KA-01-AK-2528` | Ashok Leyland Viking 222 | DIESEL | `DemoDriver#2026` |
+| **2** | `driver2` | Rajesh Kumar | +91 98450 11002 | `bus04` | `KA-01-BK-1044` | Tata Starbus Ultra | DIESEL | `DemoDriver#2026` |
+| **3** | `driver3` | Suresh M. Nair | +91 98450 11003 | `bus09` | `KA-01-CK-2009` | Ashok Leyland Lynx Smart | DIESEL | `DemoDriver#2026` |
+| **4** | `driver4` | Anand V. Sharma | +91 98450 11004 | `bus14` | `KA-01-DK-3014` | Tata LP 410 City | DIESEL | `DemoDriver#2026` |
+| **5** | `driver5` | Vikram S. Patil | +91 98450 11005 | `bus27` | `KA-01-EK-4027` | Eicher Skyline Pro 3009 | DIESEL | `DemoDriver#2026` |
+| **6** | `driver6` | Manjunath K. Hegde | +91 98450 11006 | `bus08` | `KA-01-FK-5033` | Ashok Leyland Viking 222 | DIESEL | `DemoDriver#2026` |
+| **7** | `driver7` | Praveen R. Desai | +91 98450 11007 | `bus12` | `KA-01-GK-6018` | Tata Starbus Ultra | DIESEL | `DemoDriver#2026` |
+| **8** | `driver8` | Santosh B. Shetty | +91 98450 11008 | `bus16` | `KA-01-HK-7022` | Eicher Skyline Pro 3008 | DIESEL | `DemoDriver#2026` |
+| **9** | `driver9` | Mahesh P. Kulkarni | +91 98450 11009 | `bus22` | `KA-01-JK-8011` | Ashok Leyland Lynx | DIESEL | `DemoDriver#2026` |
+| **10**| `driver10`| Ganesh T. Poojary | +91 98450 11010 | `bus31` | `KA-01-KK-9045` | Tata Starbus 54 | DIESEL | `DemoDriver#2026` |
 
 ---
 

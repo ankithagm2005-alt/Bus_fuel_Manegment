@@ -274,7 +274,7 @@ const DriverBillReview = () => {
                     <span className="text-xs font-semibold text-slate-700 font-mono">Bus: {r.bus_number}</span>
                   </div>
                   <div className="flex items-center gap-3">
-                    <StatusBadge status={r.status} isDuplicate={r.duplicate_flag} />
+                    <StatusBadge status={r.status} />
                     <button
                       onClick={() => setSelectedBillRecord(r)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#541019] text-[#f6d782] text-xs font-bold hover:bg-[#68131f] transition shadow-sm active:scale-95"
@@ -284,13 +284,6 @@ const DriverBillReview = () => {
                     </button>
                   </div>
                 </div>
-
-                {r.duplicate_flag && (
-                  <div className="p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                    <span className="font-semibold">⚠️ Duplicate Flag: {r.duplicate_warning_details || 'Potential duplicate submission detected.'}</span>
-                  </div>
-                )}
 
                 {/* Metrics Pill Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-100 text-xs">
@@ -356,9 +349,6 @@ const DriverBillReview = () => {
           record={selectedBillRecord}
           filename={selectedBillRecord?.bill_image_filename}
           referenceCode={selectedBillRecord?.reference_code}
-          ocrData={selectedBillRecord?.ocr_extracted_data}
-          ocrConfidence={selectedBillRecord?.ocr_confidence_score}
-          ocrStatus={selectedBillRecord?.ocr_status}
           onClose={() => setSelectedBillRecord(null)}
         />
       )}

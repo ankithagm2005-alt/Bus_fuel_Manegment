@@ -1,7 +1,7 @@
 @echo off
-title College Bus Fuel Management - React Admin / VC Dashboard
+title College Bus Fuel Management - React Admin Dashboard
 echo ========================================================
-echo  Starting React Admin / VC Dashboard (Port 3000)
+echo  Starting React Admin Dashboard (Port 3000)
 echo ========================================================
 cd /d "%~dp0frontend"
 

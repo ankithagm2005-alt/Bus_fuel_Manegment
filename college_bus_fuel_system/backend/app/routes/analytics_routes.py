@@ -7,6 +7,7 @@ from app.models.fuel_record import FuelRecord
 from app.models.bus import Bus
 from app.models.user import User
 from app.utils.auth_helpers import role_required
+from app.utils.timezone_helpers import utc_now, ist_now, format_iso_utc, format_ist_datetime, format_ist_date
 
 analytics_bp = Blueprint('analytics', __name__, url_prefix='/api/analytics')
 
@@ -30,7 +31,7 @@ def get_analytics_overview():
     ).with_entities(func.sum(FuelRecord.fuel_litres)).scalar() or 0.0
 
     # 1b. Current Month Approved Diesel Totals (Across ALL 5 buses)
-    now = datetime.utcnow()
+    now = ist_now()
     start_of_month = datetime(now.year, now.month, 1)
     if now.month == 12:
         start_of_next_month = datetime(now.year + 1, 1, 1)
@@ -59,7 +60,6 @@ def get_analytics_overview():
         func.sum(FuelRecord.total_cost)
     ).scalar() or 0.0
 
-    duplicate_count = FuelRecord.query.filter_by(duplicate_flag=True).count()
     total_buses = Bus.query.count()
     active_diesel_buses = Bus.query.filter_by(status='ACTIVE', fuel_type='DIESEL').count()
 
@@ -121,13 +121,9 @@ def get_analytics_overview():
             'reliable_avg_kmpl': avg_bus_kmpl
         })
 
-    # 6. Recent Submissions Preview (Latest 5 records)
+    # 7. Recent Submissions Preview (Latest 5 records)
     recent_recs = FuelRecord.query.order_by(FuelRecord.bill_date.desc(), FuelRecord.id.desc()).limit(5).all()
     recent_submissions = [r.to_dict() for r in recent_recs]
-
-    # 7. Flagged Duplicate Submissions Preview
-    duplicate_recs = FuelRecord.query.filter_by(duplicate_flag=True).order_by(FuelRecord.created_at.desc()).limit(10).all()
-    duplicate_records = [r.to_dict() for r in duplicate_recs]
 
     return jsonify({
         'total_spend': float(round(approved_diesel_spend, 2)),
@@ -139,8 +135,6 @@ def get_analytics_overview():
         'current_month_label': current_month_label,
         'pending_approvals': pending_count,
         'pending_spend': float(round(pending_spend, 2)),
-        'duplicate_warnings': duplicate_count,
-        'duplicate_records': duplicate_records,
         'active_buses': active_diesel_buses,
         'active_diesel_buses': active_diesel_buses,
         'total_buses': total_buses,
@@ -616,8 +610,9 @@ def get_periodic_report():
         serialized_records.append({
             'id': r.id,
             'reference_code': r.reference_code,
-            'bill_date': r.bill_date.isoformat(),
-            'formatted_date': r.bill_date.strftime('%Y-%m-%d %H:%M'),
+            'bill_date': format_iso_utc(r.bill_date),
+            'formatted_date': format_ist_datetime(r.bill_date, include_seconds=False),
+            'formatted_date_only': format_ist_date(r.bill_date),
             'bus_number': r.bus.bus_number if r.bus else 'Unassigned',
             'registration_number': r.bus.registration_number if r.bus else '',
             'driver_name': r.driver.full_name if r.driver else 'Unassigned',
@@ -628,9 +623,6 @@ def get_periodic_report():
             'total_cost': float(r.total_cost),
             'odometer_reading': float(r.odometer_reading),
             'fuel_station_name': r.fuel_station_name or 'N/A',
-            'is_gps_verified': bool(r.is_gps_verified),
-            'gps_distance_meters': float(r.gps_distance_meters) if r.gps_distance_meters else None,
-            'duplicate_flag': bool(r.duplicate_flag),
             'status': r.status
         })
 

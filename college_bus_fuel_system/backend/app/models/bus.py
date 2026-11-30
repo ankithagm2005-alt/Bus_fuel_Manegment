@@ -1,5 +1,6 @@
 from datetime import datetime
 from app.extensions import db
+from app.utils.timezone_helpers import format_iso_utc, format_ist_datetime
 
 class Bus(db.Model):
     __tablename__ = 'buses'
@@ -31,6 +32,7 @@ class Bus(db.Model):
             'status': self.status,
             'assigned_driver_id': self.assigned_driver_id,
             'assigned_driver_name': self.assigned_driver.full_name if self.assigned_driver else None,
-            'created_at': self.created_at.isoformat() if self.created_at else None,
-            'updated_at': self.updated_at.isoformat() if self.updated_at else None
+            'created_at': format_iso_utc(self.created_at),
+            'created_at_ist': format_ist_datetime(self.created_at),
+            'updated_at': format_iso_utc(self.updated_at)
         }

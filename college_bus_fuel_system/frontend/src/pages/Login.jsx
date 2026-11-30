@@ -67,9 +67,12 @@ const Login = () => {
     if (role === 'ADMIN') {
       setIdentifier('admin');
       setPassword('admin123');
-    } else {
-      setIdentifier('driver1');
-      setPassword('DemoDriver#2026');
+    } else if (role === 'DRIVER') {
+      setIdentifier('driver_rajesh');
+      setPassword('Driver@2026');
+    } else if (role === 'PETROL_BUNK') {
+      setIdentifier('bunk_ioc_test');
+      setPassword('Bunk@2026');
     }
   };
 
@@ -81,7 +84,12 @@ const Login = () => {
     try {
       const res = await api.post('/auth/login', { identifier, password });
       login(res.data.access_token, res.data.user, res.data.policies);
-      navigate('/');
+      const userRole = res.data.user?.role?.toUpperCase();
+      if (userRole === 'PETROL_BUNK') {
+        navigate('/bunk-dashboard');
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       if (!err.response) {
         const currentTarget = getServerUrl() || getDefaultServerUrl();
@@ -155,7 +163,7 @@ const Login = () => {
                 }`}
               >
                 <Shield className="w-4 h-4" />
-                <span>Admin / VC Login</span>
+                <span>Admin Login</span>
               </button>
               <button
                 type="button"
@@ -168,6 +176,18 @@ const Login = () => {
               >
                 <Bus className="w-4 h-4" />
                 <span>Driver Login</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRoleTabChange('PETROL_BUNK')}
+                className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  roleTab === 'PETROL_BUNK'
+                    ? 'bg-[#541019] text-[#f6d782] shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+                }`}
+              >
+                <Fuel className="w-4 h-4" />
+                <span>Bunk Login</span>
               </button>
             </div>
 
@@ -182,7 +202,11 @@ const Login = () => {
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-[#541019] uppercase tracking-wider mb-1.5">
-                    {roleTab === 'DRIVER' ? 'Driver ID or Username' : 'Username or Official Email'}
+                    {roleTab === 'DRIVER' 
+                      ? 'Driver ID or Username' 
+                      : roleTab === 'PETROL_BUNK' 
+                      ? 'Petrol Bunk Station Username' 
+                      : 'Username or Official Email'}
                   </label>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-stone-400">
@@ -190,11 +214,20 @@ const Login = () => {
                     </div>
                     <input
                       type="text"
+                      id="username"
+                      name="username"
+                      autoComplete="username"
                       required
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       className="w-full pl-9 pr-3 py-2.5 border border-stone-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#541019] focus:border-transparent bg-white shadow-inner"
-                      placeholder={roleTab === 'DRIVER' ? 'e.g. driver1, driver2' : 'admin or vc_office'}
+                      placeholder={
+                        roleTab === 'DRIVER' 
+                          ? 'e.g. driver_rajesh, driver_suresh' 
+                          : roleTab === 'PETROL_BUNK'
+                          ? 'e.g. bunk_ioc_test'
+                          : 'admin or admin@college.edu'
+                      }
                     />
                   </div>
                 </div>
@@ -209,6 +242,9 @@ const Login = () => {
                     </div>
                     <input
                       type="password"
+                      id="password"
+                      name="password"
+                      autoComplete="current-password"
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
@@ -218,28 +254,60 @@ const Login = () => {
                   </div>
                 </div>
 
-                {/* Quick Auto-Fill Demo Button */}
-                <div className="flex justify-between items-center text-[11px] pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (roleTab === 'ADMIN') {
-                        setIdentifier('admin');
-                        setPassword('admin123');
-                      } else {
-                        setIdentifier('driver1');
-                        setPassword('DemoDriver#2026');
-                      }
-                    }}
-                    className="text-[#541019] hover:underline font-semibold"
-                  >
-                    {roleTab === 'ADMIN' ? '⚡ Autofill Admin (admin)' : '⚡ Autofill Driver (driver1)'}
-                  </button>
+                {/* Quick Auto-Fill Demo Buttons */}
+                <div className="flex flex-wrap items-center justify-between text-[11px] gap-2 pt-0.5">
+                  <div className="flex items-center gap-2">
+                    {roleTab === 'ADMIN' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIdentifier('admin');
+                          setPassword('admin123');
+                        }}
+                        className={`font-semibold hover:underline px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+                          identifier === 'admin' ? 'bg-[#541019] text-[#f6d782] shadow-sm' : 'text-[#541019] bg-stone-100 hover:bg-stone-200'
+                        }`}
+                      >
+                        <Zap className="w-3 h-3 text-[#d8b15a]" />
+                        <span>Autofill Admin</span>
+                      </button>
+                    )}
+                    {roleTab === 'DRIVER' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIdentifier('driver_rajesh');
+                          setPassword('Driver@2026');
+                        }}
+                        className={`font-semibold hover:underline px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+                          identifier === 'driver_rajesh' ? 'bg-[#541019] text-[#f6d782] shadow-sm' : 'text-[#541019] bg-stone-100 hover:bg-stone-200'
+                        }`}
+                      >
+                        <Zap className="w-3 h-3 text-[#d8b15a]" />
+                        <span>Autofill Driver</span>
+                      </button>
+                    )}
+                    {roleTab === 'PETROL_BUNK' && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIdentifier('bunk_ioc_test');
+                          setPassword('Bunk@2026');
+                        }}
+                        className={`font-semibold hover:underline px-2.5 py-1 rounded-lg transition-all flex items-center gap-1.5 ${
+                          identifier === 'bunk_ioc_test' ? 'bg-[#541019] text-[#f6d782] shadow-sm' : 'text-[#541019] bg-stone-100 hover:bg-stone-200'
+                        }`}
+                      >
+                        <Zap className="w-3 h-3 text-[#d8b15a]" />
+                        <span>Autofill Bunk</span>
+                      </button>
+                    )}
+                  </div>
 
                   <button
                     type="button"
                     onClick={() => setShowServerConfig(!showServerConfig)}
-                    className="inline-flex items-center gap-1 font-semibold text-stone-500 hover:text-[#541019] transition"
+                    className="inline-flex items-center gap-1 font-semibold text-stone-500 hover:text-[#541019] transition ml-auto"
                   >
                     <Server className="w-3 h-3 text-stone-400" />
                     <span>Server IP</span>
@@ -258,7 +326,7 @@ const Login = () => {
                       <span>Authenticating...</span>
                     </>
                   ) : (
-                    <span>Sign In to {roleTab === 'DRIVER' ? 'Driver Portal' : 'Dashboard'}</span>
+                    <span>Sign In to {roleTab === 'DRIVER' ? 'Driver Portal' : roleTab === 'PETROL_BUNK' ? 'Bunk Portal' : 'Admin Dashboard'}</span>
                   )}
                 </button>
 

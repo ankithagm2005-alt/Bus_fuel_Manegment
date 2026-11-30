@@ -5,6 +5,7 @@ from app.models.fuel_record import FuelRecord
 from app.models.bus import Bus
 from app.extensions import db
 from app.utils.auth_helpers import role_required, get_current_authenticated_user, log_audit_action
+from app.utils.timezone_helpers import utc_now
 from app.services.mileage_service import calculate_record_mileage
 
 approval_bp = Blueprint('approvals', __name__, url_prefix='/api/approvals')
@@ -12,18 +13,15 @@ approval_bp = Blueprint('approvals', __name__, url_prefix='/api/approvals')
 def verify_approval_permission(actor):
     """
     Validates whether the current actor has permission to approve/reject.
-    Enforces the configurable VC policy.
+    Both ADMIN and VC have full approval, rejection, and correction authority.
     """
-    if actor.role == 'ADMIN':
+    if not actor:
+        return False, "Authentication required."
+
+    if actor.role in ('ADMIN', 'VC'):
         return True, None
 
-    if actor.role == 'VC':
-        vc_allowed = current_app.config.get('VC_CAN_APPROVE', False)
-        if not vc_allowed:
-            return False, "Vice-Chancellor approval authority is currently disabled by college governance policy (Audit-Only Mode)."
-        return True, None
-
-    return False, "Access denied: Only Fleet Administrators and authorized Vice-Chancellor can perform review actions."
+    return False, f"Access denied: Role '{actor.role}' is not authorized to perform review actions. Only Admin and VC can approve or reject fuel records."
 
 @approval_bp.route('/<int:record_id>/approve', methods=['POST'])
 @jwt_required()
@@ -45,7 +43,8 @@ def approve_fuel_record(record_id):
 
     record.status = 'APPROVED'
     record.reviewed_by = actor.id
-    record.reviewed_at = datetime.utcnow()
+    record.reviewed_at = utc_now()
+    record.updated_at = utc_now()
     
     if actor.role == 'ADMIN':
         record.admin_remarks = remarks
@@ -98,7 +97,8 @@ def reject_fuel_record(record_id):
 
     record.status = 'REJECTED'
     record.reviewed_by = actor.id
-    record.reviewed_at = datetime.utcnow()
+    record.reviewed_at = utc_now()
+    record.updated_at = utc_now()
     
     if actor.role == 'ADMIN':
         record.admin_remarks = rejection_reason
@@ -143,7 +143,8 @@ def request_record_correction(record_id):
     record.status = 'CORRECTION_REQUIRED'
     record.correction_notes = correction_notes
     record.reviewed_by = actor.id
-    record.reviewed_at = datetime.utcnow()
+    record.reviewed_at = utc_now()
+    record.updated_at = utc_now()
 
     db.session.commit()
 

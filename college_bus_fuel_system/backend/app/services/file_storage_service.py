@@ -1,60 +1,51 @@
 import os
 import uuid
-import hashlib
+from flask import current_app
 from werkzeug.utils import secure_filename
-from PIL import Image
-import imagehash
-from config import Config
 
-def allowed_file(filename: str) -> bool:
-    if '.' not in filename:
-        return False
-    ext = filename.rsplit('.', 1)[1].lower()
-    return ext in Config.ALLOWED_EXTENSIONS
+ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp', 'pdf'}
 
-def compute_image_hash(filepath: str) -> str:
-    """Computes perceptual difference hash (dhash) for duplicate screening."""
-    try:
-        with Image.open(filepath) as img:
-            # Convert to RGB to support RGBA/P
-            img_rgb = img.convert('RGB')
-            # 64-bit dhash
-            return str(imagehash.dhash(img_rgb))
-    except Exception:
-        # Fallback to sha256 of file bytes if image hashing fails
-        try:
-            with open(filepath, 'rb') as f:
-                return hashlib.sha256(f.read()).hexdigest()[:16]
-        except Exception:
-            return None
+def allowed_file(filename):
+    """Verifies that uploaded file has an approved image/document extension."""
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
-def save_uploaded_bill(file_storage) -> dict:
+def save_receipt_image(file_storage):
     """
-    Saves uploaded bill file safely outside the web root with a cryptographically
-    unique UUID filename. Computes perceptual hash for duplicate detection.
+    Saves an uploaded fuel receipt image securely using a randomized UUID prefix.
+    Returns:
+        filename (str): The unique filename stored in uploads directory.
     """
     if not file_storage or not file_storage.filename:
-        raise ValueError("No file provided")
+        return None
 
-    original_filename = secure_filename(file_storage.filename)
-    if not allowed_file(original_filename):
-        raise ValueError("Invalid file extension. Allowed: png, jpg, jpeg, webp, pdf")
+    filename = secure_filename(file_storage.filename)
+    if not allowed_file(filename):
+        raise ValueError(f"Unsupported file format. Permitted types: {', '.join(ALLOWED_EXTENSIONS)}")
 
-    ext = original_filename.rsplit('.', 1)[1].lower()
-    unique_filename = f"bill_{uuid.uuid4().hex}.{ext}"
-    
-    upload_dir = Config.UPLOAD_FOLDER
-    os.makedirs(upload_dir, exist_ok=True)
-    destination_path = os.path.join(upload_dir, unique_filename)
+    ext = filename.rsplit('.', 1)[1].lower()
+    unique_filename = f"receipt_{uuid.uuid4().hex[:12]}.{ext}"
 
+    upload_folder = current_app.config['UPLOAD_FOLDER']
+    os.makedirs(upload_folder, exist_ok=True)
+    destination_path = os.path.join(upload_folder, unique_filename)
+
+    file_storage.seek(0)
     file_storage.save(destination_path)
-    
-    # Compute image hash
-    bill_hash = compute_image_hash(destination_path)
+    file_storage.seek(0)
 
+    return unique_filename
+
+def save_uploaded_bill(file_storage):
+    """Compatibility wrapper returning dictionary for legacy endpoints."""
+    fn = save_receipt_image(file_storage)
+    upload_folder = current_app.config['UPLOAD_FOLDER']
+    dest = os.path.join(upload_folder, fn) if fn else None
     return {
-        'filename': unique_filename,
-        'filepath': destination_path,
-        'original_name': original_filename,
-        'image_hash': bill_hash
+        'filename': fn,
+        'filepath': dest,
+        'image_hash': None
     }
+
+def compute_image_hash(file_path):
+    """Lightweight stub returning None (duplicate image hashing removed)."""
+    return None

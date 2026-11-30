@@ -1,19 +1,17 @@
 import uuid
 from datetime import datetime
-import imagehash
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required
 from config import Config
 from app.models.fuel_record import FuelRecord
+from app.models.fuel_ticket import FuelTicket
 from app.models.bus import Bus
 from app.extensions import db
-from app.services.file_storage_service import save_uploaded_bill
-from app.services.ocr_service import scan_receipt_image
-from app.services.duplicate_detector import check_duplicate_submission
-from app.services.gps_service import verify_gps_location
+from app.services.file_storage_service import save_receipt_image, save_uploaded_bill
 from app.services.mileage_service import calculate_record_mileage
 from app.utils.auth_helpers import get_current_authenticated_user, role_required, log_audit_action
 from app.utils.validators import validate_fuel_submission_data, check_odometer_warnings
+from app.utils.timezone_helpers import utc_now, ist_now, format_ist_datetime
 
 fuel_bp = Blueprint('fuel', __name__, url_prefix='/api/fuel')
 
@@ -23,60 +21,24 @@ fuel_bp = Blueprint('fuel', __name__, url_prefix='/api/fuel')
 def scan_receipt():
     """
     Step 1: Driver uploads receipt image.
-    Performs OCR/AI scanning and returns parsed fields with confidence score.
-    Allows driver to preview and manually correct details before final submission.
+    Stores receipt photo securely and returns filename for submission.
     """
     if 'bill_image' not in request.files:
         return jsonify({'error': 'No bill_image file uploaded.'}), 400
 
     file = request.files['bill_image']
     try:
-        saved_file = save_uploaded_bill(file)
+        try:
+            filename = save_receipt_image(file)
+        except Exception:
+            saved = save_uploaded_bill(file)
+            filename = saved['filename'] if isinstance(saved, dict) else saved
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
 
-    ocr_result = scan_receipt_image(saved_file['filepath'])
-
-    # Immediate Duplicate Receipt Screening
-    bill_hash = saved_file.get('image_hash')
-    duplicate_info = None
-    if bill_hash:
-        try:
-            current_ihash = imagehash.hex_to_hash(bill_hash)
-            threshold = Config.IMAGE_HASH_HAMMING_THRESHOLD
-            past_records = FuelRecord.query.filter(FuelRecord.bill_image_hash.isnot(None)).order_by(FuelRecord.created_at.desc()).limit(200).all()
-            for rec in past_records:
-                if rec.bill_image_hash:
-                    try:
-                        past_ihash = imagehash.hex_to_hash(rec.bill_image_hash)
-                        distance = current_ihash - past_ihash
-                        if distance <= threshold:
-                            bus_num = rec.bus.bus_number if rec.bus else f"Bus #{rec.bus_id}"
-                            date_str = rec.bill_date.strftime('%d %b %Y') if rec.bill_date else 'earlier'
-                            duplicate_info = {
-                                'is_duplicate': True,
-                                'matched_reference': rec.reference_code,
-                                'matched_date': date_str,
-                                'matched_bus': bus_num,
-                                'matched_cost': float(rec.total_cost) if rec.total_cost else 0.0,
-                                'warning': f"⚠️ Duplicate Bill Detected: This receipt image was already submitted for {bus_num} under Reference #{rec.reference_code} on {date_str} (Amount: ₹{rec.total_cost})."
-                            }
-                            break
-                    except Exception:
-                        continue
-        except Exception:
-            pass
-
     return jsonify({
-        'message': 'Receipt uploaded and scanned.',
-        'bill_image_filename': saved_file['filename'],
-        'bill_image_hash': saved_file['image_hash'],
-        'ocr_extracted_data': ocr_result.get('extracted_data', {}),
-        'ocr_confidence_score': ocr_result.get('confidence_score', 0.0),
-        'ocr_status': ocr_result.get('ocr_status', 'MANUAL_FALLBACK'),
-        'ocr_message': ocr_result.get('message', ''),
-        'is_duplicate': bool(duplicate_info),
-        'duplicate_info': duplicate_info
+        'message': 'Receipt uploaded successfully.',
+        'bill_image_filename': filename
     }), 200
 
 @fuel_bp.route('/submit', methods=['POST'])
@@ -85,7 +47,7 @@ def scan_receipt():
 def submit_fuel_entry():
     """
     Step 2: Submits verified fuel entry.
-    Runs GPS verification, duplicate screening, fuel-type matching, and mileage calculation.
+    Saves fuel record, computes sequential odometer mileage, and queues for approval.
     """
     driver = get_current_authenticated_user()
     data = request.get_json() or {}
@@ -95,10 +57,48 @@ def submit_fuel_entry():
     if val_errors:
         return jsonify({'error': 'Validation failed', 'details': val_errors}), 400
 
+    # Mandatory Approved Fuel Ticket Validation (One Ticket - One Bill Rule)
+    ticket_id = data.get('ticket_id')
+    if not ticket_id:
+        return jsonify({
+            'error': 'An approved fuel ticket is required. You must raise a fuel ticket and get VC approval before submitting a fuel bill.'
+        }), 400
+
+    try:
+        ticket_id = int(ticket_id)
+    except (ValueError, TypeError):
+        return jsonify({'error': 'Invalid ticket_id format.'}), 400
+
+    ticket = FuelTicket.query.get(ticket_id)
+    if not ticket or ticket.driver_id != driver.id:
+        return jsonify({'error': 'Invalid fuel ticket. The specified ticket does not belong to your account.'}), 404
+
+    if ticket.status == 'PENDING':
+        return jsonify({'error': 'Your fuel ticket is waiting for VC approval.'}), 400
+
+    if ticket.status == 'REJECTED':
+        reason_msg = f" Reason: {ticket.rejection_reason}" if ticket.rejection_reason else ""
+        return jsonify({'error': f'This fuel ticket was rejected by the Vice-Chancellor.{reason_msg} Please raise a new ticket.'}), 400
+
+    if ticket.status == 'BILL_SUBMITTED':
+        return jsonify({'error': f'Fuel ticket {ticket.ticket_number} has already been used for another fuel bill. Each ticket can only be used once.'}), 400
+
+    if ticket.status != 'APPROVED':
+        return jsonify({'error': f'Fuel ticket is in {ticket.status} status and cannot be used for bill submission.'}), 400
+
+    # Ensure no race condition duplicate bill with same ticket_id
+    existing_bill_for_ticket = FuelRecord.query.filter_by(ticket_id=ticket.id).first()
+    if existing_bill_for_ticket:
+        return jsonify({'error': f'Fuel ticket {ticket.ticket_number} has already been used for bill {existing_bill_for_ticket.reference_code}.'}), 400
+
     bus_id = int(data['bus_id'])
     bus = Bus.query.get(bus_id)
     if not bus:
         return jsonify({'error': f'Bus with ID {bus_id} not found.'}), 404
+
+    # Ensure submitted bus matches ticket bus
+    if bus_id != ticket.bus_id:
+        return jsonify({'error': f'Bus mismatch: Ticket {ticket.ticket_number} was approved for Bus #{ticket.bus.bus_number}.'}), 400
 
     # Ensure bill image filename was provided
     bill_image_filename = data.get('bill_image_filename', '').strip()
@@ -109,8 +109,7 @@ def submit_fuel_entry():
     rate_per_litre = float(data['rate_per_litre'])
     total_cost = float(data['total_cost'])
     odometer_reading = float(data['odometer_reading'])
-    fuel_station_name = data['fuel_station_name'].strip()
-    bill_image_hash = data.get('bill_image_hash')
+    fuel_station_name = data.get('fuel_station_name', 'IOC DEALERS, DSS FUEL SOUK').strip()
 
     # Fuel type handling: respect bus's configured fuel type
     submitted_fuel_type = data.get('fuel_type')
@@ -122,50 +121,15 @@ def submit_fuel_entry():
         try:
             bill_date = datetime.fromisoformat(bill_date_raw.replace('Z', '+00:00')).replace(tzinfo=None)
         except Exception:
-            bill_date = datetime.utcnow()
+            bill_date = utc_now().replace(tzinfo=None)
     else:
-        bill_date = datetime.utcnow()
+        bill_date = utc_now().replace(tzinfo=None)
 
-    # Privacy-conscious GPS validation
-    lat = float(data['latitude']) if data.get('latitude') is not None else None
-    lon = float(data['longitude']) if data.get('longitude') is not None else None
-    gps_result = verify_gps_location(lat, lon)
-
-    # Multi-factor duplicate screening
-    dup_result = check_duplicate_submission(
-        bus_id=bus_id,
-        total_cost=total_cost,
-        odometer_reading=odometer_reading,
-        bill_image_hash=bill_image_hash,
-        bill_date=bill_date
-    )
-
-    # Reject duplicate submissions
-    if dup_result.get('is_duplicate_suspected') and not data.get('force_duplicate'):
-        matched_rec = FuelRecord.query.get(dup_result.get('matched_record_id')) if dup_result.get('matched_record_id') else None
-        ref = matched_rec.reference_code if matched_rec else 'existing record'
-        bus_num = matched_rec.bus.bus_number if matched_rec and matched_rec.bus else f"Bus #{bus_id}"
-        return jsonify({
-            'error': f'Duplicate Bill Rejected: This receipt has already been submitted for {bus_num} under Reference #{ref}. Duplicate bill submissions are not permitted.',
-            'is_duplicate': True,
-            'details': [dup_result.get('warning_details')]
-        }), 409
-
-    # Check for odometer regression warnings
-    odo_warnings = check_odometer_warnings(bus, odometer_reading)
-    combined_warnings = []
-    if dup_result.get('warning_details'):
-        combined_warnings.append(dup_result['warning_details'])
-    if odo_warnings:
-        combined_warnings.extend(odo_warnings)
-
-    is_flagged = dup_result.get('is_duplicate_suspected', False) or bool(odo_warnings)
-    warning_text = " | ".join(combined_warnings) if combined_warnings else None
-
-    # Create fuel record
-    ref_code = f"FL-{datetime.utcnow().year}-{uuid.uuid4().hex[:6].upper()}"
+    # Create fuel record linked to ticket
+    ref_code = f"FL-{ist_now().year}-{uuid.uuid4().hex[:6].upper()}"
     new_record = FuelRecord(
         reference_code=ref_code,
+        ticket_id=ticket.id,
         bus_id=bus_id,
         driver_id=driver.id,
         fuel_litres=fuel_litres,
@@ -176,21 +140,12 @@ def submit_fuel_entry():
         fuel_type=fuel_type,
         bill_date=bill_date,
         bill_image_filename=bill_image_filename,
-        bill_image_hash=bill_image_hash,
-        ocr_extracted_data=data.get('ocr_extracted_data'),
-        ocr_confidence_score=float(data.get('ocr_confidence_score', 0.0)),
-        ocr_status=data.get('ocr_status', 'MANUAL_FALLBACK'),
-        submission_latitude=lat,
-        submission_longitude=lon,
-        gps_nearest_bunk_id=gps_result.get('nearest_bunk_id'),
-        gps_distance_meters=gps_result.get('distance_meters'),
-        is_gps_verified=gps_result.get('is_verified', False),
-        duplicate_flag=is_flagged,
-        duplicate_warning_details=warning_text,
-        duplicate_matched_id=dup_result.get('matched_record_id'),
         status='PENDING'
     )
     db.session.add(new_record)
+
+    # Atomically transition ticket status to BILL_SUBMITTED
+    ticket.status = 'BILL_SUBMITTED'
     db.session.commit()
 
     # Compute sequential mileage
@@ -203,11 +158,11 @@ def submit_fuel_entry():
         entity_type='FUEL_RECORD',
         entity_id=new_record.id,
         new_state=new_record.to_dict(),
-        details=f"Driver {driver.full_name} submitted fuel record {ref_code} for Bus #{bus.bus_number} ({fuel_litres}L, ₹{total_cost})."
+        details=f"Driver {driver.full_name} submitted fuel record {ref_code} against approved Ticket {ticket.ticket_number} for Bus #{bus.bus_number} ({fuel_litres}L, Rs. {total_cost})."
     )
 
     return jsonify({
-        'message': 'Fuel entry submitted successfully and queued for approval.',
+        'message': f'Fuel entry submitted successfully under Ticket {ticket.ticket_number} and queued for approval.',
         'fuel_record': new_record.to_dict()
     }), 201
 
@@ -230,7 +185,11 @@ def list_fuel_records():
 
     status_filter = request.args.get('status')
     if status_filter:
-        query = query.filter_by(status=status_filter.upper())
+        statuses = [s.strip().upper() for s in status_filter.split(',') if s.strip()]
+        if len(statuses) == 1:
+            query = query.filter_by(status=statuses[0])
+        elif len(statuses) > 1:
+            query = query.filter(FuelRecord.status.in_(statuses))
 
     bus_id = request.args.get('bus_id')
     if bus_id:
@@ -239,10 +198,6 @@ def list_fuel_records():
     fuel_type_filter = request.args.get('fuel_type')
     if fuel_type_filter:
         query = query.filter_by(fuel_type=fuel_type_filter.upper())
-
-    duplicates_only = request.args.get('duplicates_only')
-    if duplicates_only and duplicates_only.lower() in ('true', '1'):
-        query = query.filter_by(duplicate_flag=True)
 
     records = query.order_by(FuelRecord.created_at.desc()).all()
     return jsonify({'records': [r.to_dict() for r in records]}), 200
@@ -266,7 +221,7 @@ def get_fuel_record(record_id):
 def resubmit_corrected_record(record_id):
     """
     Driver resubmission after CORRECTION_REQUIRED.
-    Updates corrected fields, recalculates duplicate warnings and mileage, and restores status to PENDING.
+    Updates corrected fields, recalculates mileage, and restores status to PENDING.
     """
     driver = get_current_authenticated_user()
     record = FuelRecord.query.get_or_404(record_id)
@@ -294,33 +249,11 @@ def resubmit_corrected_record(record_id):
         record.fuel_type = data['fuel_type'].strip().upper()
     if 'bill_image_filename' in data:
         record.bill_image_filename = data['bill_image_filename'].strip()
-    if 'bill_image_hash' in data:
-        record.bill_image_hash = data['bill_image_hash']
 
     # Reset status back to PENDING for review
     record.status = 'PENDING'
-    record.correction_notes = f"Resubmitted by driver on {datetime.utcnow().strftime('%Y-%m-%d %H:%M')}"
-
-    # Re-evaluate duplicate screening
-    dup_res = check_duplicate_submission(
-        bus_id=record.bus_id,
-        total_cost=float(record.total_cost),
-        odometer_reading=float(record.odometer_reading),
-        bill_image_hash=record.bill_image_hash,
-        bill_date=record.bill_date,
-        current_record_id=record.id
-    )
-    bus = Bus.query.get(record.bus_id)
-    odo_warnings = check_odometer_warnings(bus, float(record.odometer_reading))
-    warnings = []
-    if dup_res.get('warning_details'):
-        warnings.append(dup_res['warning_details'])
-    if odo_warnings:
-        warnings.extend(odo_warnings)
-
-    record.duplicate_flag = dup_res['is_duplicate_suspected'] or bool(odo_warnings)
-    record.duplicate_warning_details = " | ".join(warnings) if warnings else None
-    record.duplicate_matched_id = dup_res.get('matched_record_id')
+    record.updated_at = utc_now().replace(tzinfo=None)
+    record.correction_notes = f"Resubmitted by driver on {format_ist_datetime(utc_now())}"
 
     db.session.commit()
 

@@ -8,7 +8,6 @@ from app import create_app
 from app.extensions import db
 from app.models.user import User
 from app.models.bus import Bus
-from app.models.petrol_bunk import ApprovedPetrolBunk
 from config import TestConfig
 
 @pytest.fixture

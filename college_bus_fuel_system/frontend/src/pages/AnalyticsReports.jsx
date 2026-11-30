@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { formatDateIST } from '../utils/dateUtils';
 import { 
   BarChart, 
   Bar, 
@@ -12,7 +13,6 @@ import {
   ResponsiveContainer 
 } from 'recharts';
 import { 
-  FileSpreadsheet, 
   FileText, 
   Bus, 
   RefreshCw, 
@@ -22,22 +22,27 @@ import {
   Calendar,
   Gauge,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Download
 } from 'lucide-react';
 
 const AnalyticsReports = () => {
   const { token } = useAuth();
-  const [period, setPeriod] = useState('monthly'); // 'weekly', 'monthly', 'yearly'
+  const [period, setPeriod] = useState('monthly'); // 'weekly', 'monthly', 'yearly', 'custom'
   const [offset, setOffset] = useState(0);
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const fetchAnalytics = async (selectedPeriod = period, selectedOffset = offset) => {
     setLoading(true);
     try {
-      const res = await api.get('/analytics/periodic-report', {
-        params: { period: selectedPeriod, offset: selectedOffset }
-      });
+      const params = selectedPeriod === 'custom' && customStartDate && customEndDate
+        ? { period: 'monthly', start_date: customStartDate, end_date: customEndDate }
+        : { period: selectedPeriod, offset: selectedOffset };
+      const res = await api.get('/analytics/periodic-report', { params });
       setData(res.data);
     } catch (err) {
       console.error('Failed to load periodic analytics:', err);
@@ -47,26 +52,47 @@ const AnalyticsReports = () => {
   };
 
   useEffect(() => {
-    fetchAnalytics(period, offset);
-  }, [period, offset]);
+    if (period !== 'custom' || (customStartDate && customEndDate)) {
+      fetchAnalytics(period, offset);
+    }
+  }, [period, offset, customStartDate, customEndDate]);
 
   const handlePeriodChange = (newPeriod) => {
     setPeriod(newPeriod);
     setOffset(0);
   };
 
-  const downloadCsv = () => {
-    if (!data) return;
-    const { start_date, end_date } = data;
-    let url = `/api/reports/fuel-csv?token=${encodeURIComponent(token)}`;
-    if (start_date && end_date) {
-      url += `&start_date=${start_date}&end_date=${end_date}`;
+  const downloadPdf = async () => {
+    setDownloadingPdf(true);
+    try {
+      const params = period === 'custom' && customStartDate && customEndDate
+        ? { start_date: customStartDate, end_date: customEndDate }
+        : { period, offset };
+      const response = await api.get('/reports/fuel-pdf', {
+        params,
+        responseType: 'blob'
+      });
+      const blob = new Blob([response.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const formattedPeriod = period.charAt(0).toUpperCase() + period.slice(1);
+      const timestamp = formatDateIST(new Date());
+      link.setAttribute('download', `GMU_Fuel_Report_${formattedPeriod}_${timestamp}.pdf`);
+      document.body.appendChild(link);
+      link.click();
+      link.parentNode.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Failed to download PDF report:', err);
+      const queryParams = period === 'custom' && customStartDate && customEndDate
+        ? `start_date=${encodeURIComponent(customStartDate)}&end_date=${encodeURIComponent(customEndDate)}`
+        : `period=${encodeURIComponent(period)}&offset=${encodeURIComponent(offset)}`;
+      const fallbackUrl = `/api/reports/fuel-pdf?token=${encodeURIComponent(token)}&${queryParams}`;
+      window.open(fallbackUrl, '_blank');
+    } finally {
+      setDownloadingPdf(false);
     }
-    window.open(url, '_blank');
-  };
-
-  const downloadPdf = () => {
-    window.open(`/api/reports/fuel-pdf?token=${encodeURIComponent(token)}`, '_blank');
   };
 
   const summary = data?.summary || {};
@@ -120,18 +146,17 @@ const AnalyticsReports = () => {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <button
-            onClick={downloadCsv}
-            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition"
-          >
-            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            <span>Export CSV</span>
-          </button>
-          <button
             onClick={downloadPdf}
-            className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-[#541019] hover:bg-[#68131f] text-white text-xs font-bold shadow-sm transition"
+            disabled={downloadingPdf}
+            className="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-[#541019] hover:bg-[#68131f] text-white text-xs font-bold shadow-sm transition disabled:opacity-60 active:scale-[0.98]"
+            title={`Download ${period.charAt(0).toUpperCase() + period.slice(1)} PDF Report`}
           >
-            <FileText className="w-4 h-4 text-[#d8b15a]" />
-            <span>Audit PDF</span>
+            {downloadingPdf ? (
+              <RefreshCw className="w-4 h-4 text-[#f6d782] animate-spin" />
+            ) : (
+              <FileText className="w-4 h-4 text-[#f6d782]" />
+            )}
+            <span>{downloadingPdf ? 'Generating PDF...' : 'Download PDF Report'}</span>
           </button>
         </div>
       </div>
@@ -142,7 +167,8 @@ const AnalyticsReports = () => {
           {[
             { id: 'weekly', label: 'Weekly' },
             { id: 'monthly', label: 'Monthly' },
-            { id: 'yearly', label: 'Yearly' }
+            { id: 'yearly', label: 'Yearly' },
+            { id: 'custom', label: 'Custom Range' }
           ].map((tab) => (
             <button
               key={tab.id}
@@ -158,38 +184,61 @@ const AnalyticsReports = () => {
           ))}
         </div>
 
-        <div className="flex items-center gap-1.5 self-start sm:self-auto flex-wrap">
-          <button
-            onClick={() => setOffset(prev => prev - 1)}
-            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition flex items-center justify-center min-h-[34px] min-w-[34px]"
-            title="Previous Period"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#fdf2f4] border border-[#fad0d6] text-[#541019] text-xs font-bold truncate max-w-full min-h-[34px]">
-            <Calendar className="w-3.5 h-3.5 text-[#68131f] shrink-0" />
-            <span className="truncate">{data?.range_label || 'Loading date range...'}</span>
+        {period === 'custom' ? (
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1 text-xs">
+              <span className="font-semibold text-slate-600">From:</span>
+              <input
+                type="date"
+                value={customStartDate}
+                onChange={(e) => setCustomStartDate(e.target.value)}
+                className="px-2 py-1 border border-slate-300 rounded-md text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#541019]"
+              />
+            </div>
+            <div className="flex items-center gap-1 text-xs">
+              <span className="font-semibold text-slate-600">To:</span>
+              <input
+                type="date"
+                value={customEndDate}
+                onChange={(e) => setCustomEndDate(e.target.value)}
+                className="px-2 py-1 border border-slate-300 rounded-md text-xs bg-white text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#541019]"
+              />
+            </div>
           </div>
-
-          <button
-            onClick={() => setOffset(prev => prev + 1)}
-            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition flex items-center justify-center min-h-[34px] min-w-[34px]"
-            title="Next Period"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-
-          {offset !== 0 && (
+        ) : (
+          <div className="flex items-center gap-1.5 self-start sm:self-auto flex-wrap">
             <button
-              onClick={() => setOffset(0)}
-              className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition min-h-[34px]"
-              title="Return to Current Anchor Period"
+              onClick={() => setOffset(prev => prev - 1)}
+              className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition flex items-center justify-center min-h-[34px] min-w-[34px]"
+              title="Previous Period"
             >
-              Reset
+              <ChevronLeft className="w-4 h-4" />
             </button>
-          )}
-        </div>
+
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#fdf2f4] border border-[#fad0d6] text-[#541019] text-xs font-bold truncate max-w-full min-h-[34px]">
+              <Calendar className="w-3.5 h-3.5 text-[#68131f] shrink-0" />
+              <span className="truncate">{data?.range_label || 'Loading date range...'}</span>
+            </div>
+
+            <button
+              onClick={() => setOffset(prev => prev + 1)}
+              className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition flex items-center justify-center min-h-[34px] min-w-[34px]"
+              title="Next Period"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+
+            {offset !== 0 && (
+              <button
+                onClick={() => setOffset(0)}
+                className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition min-h-[34px]"
+                title="Return to Current Anchor Period"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 4 Summary Metric Cards */}

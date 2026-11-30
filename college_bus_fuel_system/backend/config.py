@@ -21,11 +21,7 @@ class Config:
     ALLOWED_EXTENSIONS = {'png', 'jpg', 'jpeg', 'webp', 'pdf'}
     
     # Governance Policies
-    VC_CAN_APPROVE = os.environ.get('VC_CAN_APPROVE', 'false').lower() in ('true', '1', 't')
-    
-    # OCR & Duplicate Settings
-    TESSERACT_CMD = os.environ.get('TESSERACT_CMD', r'C:\Program Files\Tesseract-OCR\tesseract.exe')
-    IMAGE_HASH_HAMMING_THRESHOLD = int(os.environ.get('IMAGE_HASH_HAMMING_THRESHOLD', 6))
+    VC_CAN_APPROVE = os.environ.get('VC_CAN_APPROVE', 'true').lower() in ('true', '1', 't')
     
     # Database Configuration
     MYSQL_HOST = os.environ.get('MYSQL_HOST', '127.0.0.1')

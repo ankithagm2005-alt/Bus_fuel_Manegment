@@ -10,8 +10,15 @@ import '../widgets/ocr_preview_card.dart';
 
 class FuelEntryScreen extends StatefulWidget {
   final BusModel bus;
+  final int? ticketId;
+  final String? ticketNumber;
 
-  const FuelEntryScreen({Key? key, required this.bus}) : super(key: key);
+  const FuelEntryScreen({
+    Key? key,
+    required this.bus,
+    this.ticketId,
+    this.ticketNumber,
+  }) : super(key: key);
 
   @override
   State<FuelEntryScreen> createState() => _FuelEntryScreenState();
@@ -139,7 +146,23 @@ class _FuelEntryScreenState extends State<FuelEntryScreen> {
     final auth = Provider.of<AuthService>(context, listen: false);
 
     try {
+      int? activeTicketId = widget.ticketId;
+      if (activeTicketId == null) {
+        final statusData = await FuelService.getDriverTicketStatus(auth.token!);
+        final approvedList = (statusData['approved_tickets'] as List?) ?? [];
+        if (approvedList.isNotEmpty) {
+          activeTicketId = int.tryParse(approvedList.first['id'].toString());
+        }
+      }
+
+      if (activeTicketId == null) {
+        throw Exception(
+          'An approved fuel ticket is required before submitting a fuel bill. Please raise a fuel ticket and obtain Admin approval first.',
+        );
+      }
+
       final payload = {
+        'ticket_id': activeTicketId,
         'bus_id': widget.bus.id,
         'fuel_litres': double.parse(_litresController.text),
         'rate_per_litre': double.parse(_rateController.text),
@@ -160,7 +183,7 @@ class _FuelEntryScreenState extends State<FuelEntryScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Fuel record submitted successfully and queued for verification!'),
+            content: Text('Fuel bill submitted successfully and queued for Administrator verification!'),
             backgroundColor: Colors.green,
           ),
         );
@@ -199,6 +222,35 @@ class _FuelEntryScreenState extends State<FuelEntryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Linked Ticket Authorization Banner
+              Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFF86EFAC)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.verified_rounded, color: Color(0xFF16A34A), size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        widget.ticketNumber != null
+                            ? 'Authorized by Fuel Ticket #${widget.ticketNumber}'
+                            : 'Linked to Active Approved Fuel Ticket',
+                        style: const TextStyle(
+                          color: Color(0xFF166534),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
               // Receipt Capture Area
               Container(
                 padding: const EdgeInsets.all(16),

@@ -1,18 +1,16 @@
 import React, { useState, useEffect } from 'react';
 import api from '../api/client';
-import { ClipboardList, Shield, Search, RefreshCw } from 'lucide-react';
+import { ClipboardList, Shield, RefreshCw } from 'lucide-react';
+import { formatDateTimeIST } from '../utils/dateUtils';
 
 const AuditLogs = () => {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filterAction, setFilterAction] = useState('');
 
   const fetchLogs = async () => {
     setLoading(true);
     try {
-      const params = {};
-      if (filterAction) params.action = filterAction;
-      const res = await api.get('/audit-logs', { params });
+      const res = await api.get('/audit-logs');
       setLogs(res.data.audit_logs || []);
     } catch (err) {
       console.error('Failed to load audit logs:', err);
@@ -23,7 +21,7 @@ const AuditLogs = () => {
 
   useEffect(() => {
     fetchLogs();
-  }, [filterAction]);
+  }, []);
 
   return (
     <div className="space-y-4 sm:space-y-5 max-w-7xl mx-auto pb-6">
@@ -43,28 +41,12 @@ const AuditLogs = () => {
         </button>
       </div>
 
-      {/* Filter Bar */}
-      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
-          <span className="text-xs font-semibold text-slate-600">Filter Event Action:</span>
-          <select
-            value={filterAction}
-            onChange={(e) => setFilterAction(e.target.value)}
-            className="text-xs border border-slate-300 rounded-lg px-3 py-2 sm:py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#541019] w-full sm:w-auto min-h-[40px] sm:min-h-0"
-          >
-            <option value="">All Logged Actions</option>
-            <option value="FUEL_ENTRY_SUBMITTED">Fuel Entry Submitted</option>
-            <option value="RECORD_APPROVED">Record Approved</option>
-            <option value="RECORD_REJECTED">Record Rejected</option>
-            <option value="RECORD_CORRECTION_REQUESTED">Correction Requested</option>
-            <option value="RECORD_RESUBMITTED_AFTER_CORRECTION">Record Resubmitted</option>
-            <option value="USER_CREATED">User Created</option>
-            <option value="BUS_CREATED">Bus Created</option>
-            <option value="BUNK_CONFIGURED">Fuel Station Configured</option>
-          </select>
-        </div>
-
-        <span className="text-xs text-slate-400 font-mono text-left sm:text-right">
+      {/* Summary Header */}
+      <div className="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+        <span className="text-xs font-semibold text-slate-700">
+          Official Audit Log Records
+        </span>
+        <span className="text-xs text-slate-400 font-mono">
           Showing latest {logs.length} system events
         </span>
       </div>
@@ -100,28 +82,28 @@ const AuditLogs = () => {
                 </tr>
               ) : (
                 logs.map((log) => (
-                  <tr key={log.id} className="hover:bg-slate-50/70 transition">
-                    <td className="py-3 px-4 text-slate-500 whitespace-nowrap">
-                      {new Date(log.created_at).toLocaleString()}
+                  <tr key={log.id} className="hover:bg-slate-50 transition">
+                    <td className="py-2.5 px-4 text-slate-500 whitespace-nowrap font-mono text-[11px]">
+                      {formatDateTimeIST(log.created_at)}
                     </td>
-                    <td className="py-3 px-4 font-bold text-slate-900 font-sans">
+                    <td className="py-2.5 px-4 font-semibold text-slate-800">
                       {log.actor_name}
                     </td>
-                    <td className="py-3 px-4">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                    <td className="py-2.5 px-4">
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
                         {log.actor_role}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-bold text-blue-700">
+                    <td className="py-2.5 px-4 font-bold text-blue-700">
                       {log.action}
                     </td>
-                    <td className="py-3 px-4 text-slate-600 font-sans">
-                      {log.entity_type} #{log.entity_id}
+                    <td className="py-2.5 px-4 text-slate-600">
+                      {log.entity_type} {log.entity_id ? `#${log.entity_id}` : ''}
                     </td>
-                    <td className="py-3 px-4 text-slate-700 font-sans max-w-md truncate">
+                    <td className="py-2.5 px-4 font-sans text-slate-700 max-w-xs truncate" title={log.details}>
                       {log.details || '—'}
                     </td>
-                    <td className="py-3 px-4 text-right text-slate-400">
+                    <td className="py-2.5 px-4 text-slate-400 text-right">
                       {log.ip_address || '127.0.0.1'}
                     </td>
                   </tr>
@@ -131,48 +113,32 @@ const AuditLogs = () => {
           </table>
         </div>
 
-        {/* Clean Table Card Footer */}
-        <div className="hidden md:flex px-4 py-3 bg-slate-50 border-t border-slate-200 items-center justify-between text-xs text-slate-500 font-sans">
-          <span>Total <strong>{logs.length}</strong> immutable events recorded</span>
-          <span className="text-[11px] font-mono text-slate-400">GM University Transport Compliance Audit</span>
-        </div>
-
         {/* Mobile Cards View */}
-        <div className="md:hidden divide-y divide-slate-100">
+        <div className="block md:hidden divide-y divide-slate-100">
           {loading ? (
-            <div className="p-8 text-center text-xs text-slate-400">
+            <div className="text-center py-8 text-xs text-slate-500">
               Loading audit events...
             </div>
           ) : logs.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-400">
-              No audit records match the criteria.
+            <div className="text-center py-8 text-xs text-slate-400">
+              No audit records available.
             </div>
           ) : (
             logs.map((log) => (
-              <div key={log.id} className="p-3.5 space-y-2 hover:bg-slate-50/50 transition">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-blue-700 font-mono break-all">
-                    {log.action}
+              <div key={log.id} className="p-3.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-blue-700">{log.action}</span>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {formatDateTimeIST(log.created_at)}
                   </span>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 shrink-0">
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-slate-800">{log.actor_name}</span>
+                  <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-slate-100 text-slate-600">
                     {log.actor_role}
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-xs text-slate-600">
-                  <span>By <strong className="text-slate-900">{log.actor_name}</strong></span>
-                  <span className="text-slate-400 text-[11px] font-mono">
-                    {new Date(log.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
-                  </span>
-                </div>
-                <div className="text-xs text-slate-700 bg-slate-50 p-2.5 rounded-lg border border-slate-100">
-                  <span className="font-semibold text-slate-500 text-[11px] block">
-                    {log.entity_type} #{log.entity_id}
-                  </span>
-                  <p className="mt-0.5 break-words">{log.details || '—'}</p>
-                </div>
-                <div className="text-[10px] text-slate-400 font-mono text-right">
-                  IP: {log.ip_address || '127.0.0.1'}
-                </div>
+                <p className="text-slate-600 text-[11px] leading-relaxed">{log.details || '—'}</p>
               </div>
             ))
           )}

@@ -28,8 +28,36 @@ class AuthService extends ChangeNotifier {
       final savedUser = prefs.getString('driver_user');
 
       if (savedToken != null && savedUser != null) {
-        _token = savedToken;
-        _currentUser = UserModel.fromJson(jsonDecode(savedUser));
+        // Validate saved token with backend to avoid stale/expired session lockouts
+        try {
+          final res = await http.get(
+            Uri.parse(ApiConfig.me),
+            headers: {
+              'Authorization': 'Bearer $savedToken',
+              'Content-Type': 'application/json',
+            },
+          ).timeout(const Duration(seconds: 4));
+
+          if (res.statusCode == 200) {
+            final data = jsonDecode(res.body);
+            if (data['user'] != null) {
+              _token = savedToken;
+              _currentUser = UserModel.fromJson(data['user']);
+              await prefs.setString('driver_user', jsonEncode(data['user']));
+            } else {
+              await logout();
+            }
+          } else {
+            // Token is invalid/expired (e.g. 401 or 403)
+            debugPrint('[Auth] Stale or invalid session detected (${res.statusCode}). Clearing session.');
+            await logout();
+          }
+        } catch (e) {
+          debugPrint('[Auth] Network error validating session: $e');
+          // If network unreachable, restore offline credentials
+          _token = savedToken;
+          _currentUser = UserModel.fromJson(jsonDecode(savedUser));
+        }
       }
     } catch (e) {
       debugPrint('Session restore error: $e');
