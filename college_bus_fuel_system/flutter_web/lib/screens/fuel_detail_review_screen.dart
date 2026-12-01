@@ -93,8 +93,8 @@ class _FuelDetailReviewScreenState extends State<FuelDetailReviewScreen> {
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
             style: ElevatedButton.styleFrom(
-              backgroundColor: isApprove ? GmuColors.emerald600 : isCorr ? GmuColors.amber600 : GmuColors.rose600,
-              foregroundColor: Colors.white,
+              backgroundColor: (isApprove || isCorr) ? GmuColors.maroon : GmuColors.rose700,
+              foregroundColor: (isApprove || isCorr) ? GmuColors.gold : Colors.white,
             ),
             child: Text(isApprove ? 'Confirm Approval' : isCorr ? 'Send to Driver' : 'Confirm Rejection'),
           ),
@@ -166,8 +166,8 @@ class _FuelDetailReviewScreenState extends State<FuelDetailReviewScreen> {
           actions: [
             ElevatedButton.icon(
               onPressed: () => SecureBillModal.show(context, rec),
-              style: ElevatedButton.styleFrom(backgroundColor: GmuColors.blue700, foregroundColor: Colors.white),
-              icon: const Icon(Icons.receipt_long, size: 17),
+              style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: GmuColors.gold),
+              icon: const Icon(Icons.receipt_long, size: 17, color: GmuColors.gold),
               label: const Text('Inspect Receipt Document', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
             ),
           ],
@@ -215,7 +215,7 @@ class _FuelDetailReviewScreenState extends State<FuelDetailReviewScreen> {
                 const SizedBox(width: 10),
                 Expanded(child: _metricBox('Bunk Confirmed', '$bunkLitres L', highlight: GmuColors.emerald700)),
                 const SizedBox(width: 10),
-                Expanded(child: _metricBox('Driver Billed', '$billedLitres L', highlight: GmuColors.blue700)),
+                Expanded(child: _metricBox('Driver Billed', '$billedLitres L', highlight: GmuColors.maroon)),
               ],
             ),
           ),
@@ -233,7 +233,7 @@ class _FuelDetailReviewScreenState extends State<FuelDetailReviewScreen> {
                   const SizedBox(width: 10),
                   Expanded(child: _metricBox('Rate / Unit', IstFormatter.formatInr(num.tryParse(rec['rate_per_litre']?.toString() ?? '0'), decimals: 2))),
                   const SizedBox(width: 10),
-                  Expanded(child: _metricBox('Total Cost', IstFormatter.formatInr(num.tryParse(rec['total_cost']?.toString() ?? '0'), decimals: 2), highlight: GmuColors.blue700)),
+                  Expanded(child: _metricBox('Total Cost', IstFormatter.formatInr(num.tryParse(rec['total_cost']?.toString() ?? '0'), decimals: 2), highlight: GmuColors.maroon)),
                   const SizedBox(width: 10),
                   Expanded(child: _metricBox('Current Odo', '${IstFormatter.formatNumber(num.tryParse(rec['odometer_reading']?.toString() ?? '0'), decimals: 0)} km')),
                 ],
@@ -258,7 +258,7 @@ class _FuelDetailReviewScreenState extends State<FuelDetailReviewScreen> {
                   const SizedBox(width: 10),
                   Expanded(child: _metricBox('Current Odo', '${rec['odometer_reading']} km')),
                   const SizedBox(width: 10),
-                  Expanded(child: _metricBox('Distance (Δ)', rec['distance_travelled_km'] != null ? '+${rec['distance_travelled_km']} km' : '—', highlight: GmuColors.blue700)),
+                  Expanded(child: _metricBox('Distance (Δ)', rec['distance_travelled_km'] != null ? '+${rec['distance_travelled_km']} km' : '—', highlight: GmuColors.maroon)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -319,22 +319,36 @@ class _FuelDetailReviewScreenState extends State<FuelDetailReviewScreen> {
                       children: [
                         ElevatedButton.icon(
                           onPressed: _actionLoading ? null : () => _performAction('APPROVE'),
-                          style: ElevatedButton.styleFrom(backgroundColor: GmuColors.emerald600, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
-                          icon: const Icon(Icons.check_circle, size: 17),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: GmuColors.maroon,
+                            foregroundColor: GmuColors.gold,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          icon: const Icon(Icons.check_circle, size: 17, color: GmuColors.gold),
                           label: const Text('Approve & Update Odometer', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
                         ),
                         const SizedBox(height: 10),
-                        ElevatedButton.icon(
+                        OutlinedButton.icon(
                           onPressed: _actionLoading ? null : () => _performAction('CORRECTION'),
-                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: GmuColors.slate900, padding: const EdgeInsets.symmetric(vertical: 12)),
-                          icon: const Icon(Icons.error_outline, size: 17),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: GmuColors.maroon,
+                            side: const BorderSide(color: GmuColors.maroon),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          icon: const Icon(Icons.error_outline, size: 17, color: GmuColors.maroon),
                           label: const Text('Request Driver Correction', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
                         ),
                         const SizedBox(height: 10),
-                        ElevatedButton.icon(
+                        OutlinedButton.icon(
                           onPressed: _actionLoading ? null : () => _performAction('REJECT'),
-                          style: ElevatedButton.styleFrom(backgroundColor: GmuColors.rose600, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 12)),
-                          icon: const Icon(Icons.cancel, size: 17),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: GmuColors.rose50,
+                            foregroundColor: GmuColors.rose700,
+                            side: const BorderSide(color: GmuColors.rose200),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                          ),
+                          icon: const Icon(Icons.cancel, size: 17, color: GmuColors.rose700),
                           label: const Text('Reject Submission', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
                         ),
                       ],
