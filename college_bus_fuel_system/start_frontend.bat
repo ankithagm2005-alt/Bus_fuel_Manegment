@@ -1,31 +1,27 @@
 @echo off
-title College Bus Fuel Management - React Admin Dashboard
-echo ========================================================
-echo  Starting React Admin Dashboard (Port 3000)
-echo ========================================================
-cd /d "%~dp0frontend"
+title College Bus Fuel Management - Flutter Web Portal (Port 3000)
+echo ======================================================================
+echo  Starting GM University Flutter Web Portal (Dart Static Server :3000)
+echo ======================================================================
+cd /d "%~dp0dart_backend"
 
-where npm >nul 2>nul
+where dart >nul 2>nul
 if %errorlevel% neq 0 (
-    echo [ERROR] Node.js / npm not found in system PATH.
-    echo Please install Node.js (https://nodejs.org) to run the React dashboard.
+    echo [ERROR] Dart SDK not found in system PATH.
     pause
     exit /b 1
 )
 
-if not exist "node_modules\" (
-    echo [INFO] node_modules not detected. Installing dependencies...
-    call npm install
-    if %errorlevel% neq 0 (
-        echo [ERROR] npm install failed.
-        pause
-        exit /b 1
-    )
+if not exist "..\flutter_web\build\web\index.html" (
+    echo [INFO] Building Flutter Web release bundle...
+    pushd ..\flutter_web
+    call flutter build web --release
+    popd
 )
 
-echo Starting Vite development server on port 3000...
-call npm run dev
+echo Starting Flutter Web portal on http://localhost:3000 ...
+dart run bin/web_server.dart
 if %errorlevel% neq 0 (
-    echo [ERROR] Frontend dev server stopped with error code %errorlevel%.
+    echo [ERROR] Web portal server exited with error code %errorlevel%.
 )
 pause

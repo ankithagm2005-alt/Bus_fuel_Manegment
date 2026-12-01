@@ -57,9 +57,12 @@ void main(List<String> args) async {
   app.mount('/api/reports', reportRoutes());
   app.mount('/api/audit-logs', auditRoutes());
 
-  // Static serving for Frontend & Driver App
+  // Static serving for Flutter Web Frontend & Driver App
   final baseDir = Directory.current.path;
-  final frontendDist = Directory('$baseDir/../frontend/dist');
+  final flutterWebDist = Directory('$baseDir/../flutter_web/build/web');
+  final frontendDist = flutterWebDist.existsSync()
+      ? flutterWebDist
+      : Directory('$baseDir/../frontend/dist');
   final driverAppDist = Directory('$baseDir/../driver_app/build/web');
 
   // Unified Handler Pipeline

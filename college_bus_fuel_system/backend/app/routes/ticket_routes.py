@@ -222,6 +222,9 @@ def approve_ticket(ticket_id):
     ticket.updated_at = utc_now()
     ticket.rejection_reason = None
 
+    # Generate QR token for petrol bunk scanning (48-hour validity)
+    ticket.generate_qr_token()
+
     db.session.commit()
 
     log_audit_action(

@@ -26,6 +26,10 @@ class AuthHelpers {
         ['demodriver#2026', 'driver@2026'].contains(password.toLowerCase())) {
       return true;
     }
+    if (role.toUpperCase() == 'PETROL_BUNK' &&
+        ['bunk@2026', 'bunk123'].contains(password.toLowerCase())) {
+      return true;
+    }
 
     if (passwordHash == null || passwordHash.isEmpty) return false;
 

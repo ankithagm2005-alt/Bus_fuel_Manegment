@@ -1,0 +1,415 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../services/auth_provider.dart';
+import '../theme/gmu_theme.dart';
+
+class NavItemDef {
+  final String route;
+  final String label;
+  final IconData icon;
+
+  const NavItemDef({
+    required this.route,
+    required this.label,
+    required this.icon,
+  });
+}
+
+class NavSectionDef {
+  final String title;
+  final List<NavItemDef> items;
+
+  const NavSectionDef({required this.title, required this.items});
+}
+
+class AppShell extends StatefulWidget {
+  final String currentRoute;
+  final ValueChanged<String> onNavigate;
+  final Widget child;
+
+  const AppShell({
+    super.key,
+    required this.currentRoute,
+    required this.onNavigate,
+    required this.child,
+  });
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  List<NavSectionDef> _sectionsFor(bool isDriver) {
+    if (isDriver) {
+      return const [
+        NavSectionDef(
+          title: 'DRIVER OPERATIONS',
+          items: [
+            NavItemDef(route: '/', label: 'Driver Dashboard', icon: Icons.dashboard_outlined),
+            NavItemDef(route: '/raise-ticket', label: 'Raise Fuel Ticket', icon: Icons.confirmation_number_outlined),
+            NavItemDef(route: '/submit-bill', label: 'Submit Fuel Bill', icon: Icons.add_circle_outline),
+            NavItemDef(route: '/my-bills', label: 'Fuel Receipts', icon: Icons.local_gas_station_outlined),
+          ],
+        ),
+      ];
+    }
+    return const [
+      NavSectionDef(
+        title: 'OVERVIEW',
+        items: [
+          NavItemDef(route: '/', label: 'Dashboard', icon: Icons.dashboard_outlined),
+        ],
+      ),
+      NavSectionDef(
+        title: 'FUEL MANAGEMENT',
+        items: [
+          NavItemDef(route: '/tickets', label: 'Fuel Tickets', icon: Icons.confirmation_number_outlined),
+          NavItemDef(route: '/requests', label: 'Fuel Requests', icon: Icons.local_gas_station_outlined),
+          NavItemDef(route: '/drivers', label: 'Driver Bills', icon: Icons.people_outline),
+        ],
+      ),
+      NavSectionDef(
+        title: 'FLEET & ACCOUNTS',
+        items: [
+          NavItemDef(route: '/fleet', label: 'Fleet Management', icon: Icons.directions_bus_outlined),
+          NavItemDef(route: '/users', label: 'User Accounts', icon: Icons.manage_accounts_outlined),
+        ],
+      ),
+      NavSectionDef(
+        title: 'ANALYTICS & COMPLIANCE',
+        items: [
+          NavItemDef(route: '/analytics', label: 'Analytics & Reports', icon: Icons.bar_chart_outlined),
+          NavItemDef(route: '/audit', label: 'Audit Trail', icon: Icons.assignment_outlined),
+        ],
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthProvider>();
+    final user = auth.user;
+    final isDriver = auth.isDriver;
+    final isDesktop = MediaQuery.of(context).size.width >= 768;
+    final sections = _sectionsFor(isDriver);
+
+    return Scaffold(
+      key: _scaffoldKey,
+      backgroundColor: GmuColors.slate50,
+      drawer: isDesktop
+          ? null
+          : Drawer(
+              backgroundColor: GmuColors.maroonDark,
+              width: 270,
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'MENU',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: GmuColors.gold,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            icon: const Icon(Icons.close, color: Color(0xFFFECDD3), size: 20),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(color: Color(0x66881337), height: 1),
+                    Expanded(child: _buildSidebarContent(sections, auth, closeDrawer: true)),
+                  ],
+                ),
+              ),
+            ),
+      body: Column(
+        children: [
+          // Top GM University Maroon Header
+          Container(
+            height: 64,
+            decoration: const BoxDecoration(
+              color: GmuColors.maroon,
+              border: Border(bottom: BorderSide(color: GmuColors.maroonDeep)),
+              boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                if (!isDesktop)
+                  IconButton(
+                    onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                    icon: const Icon(Icons.menu, color: GmuColors.gold),
+                    tooltip: 'Toggle Navigation Drawer',
+                  ),
+                Image.asset('assets/images/gmu_emblem.png', height: isDesktop ? 44 : 34),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'GM UNIVERSITY',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: GmuColors.gold,
+                                fontSize: isDesktop ? 18 : 14,
+                                fontWeight: FontWeight.w800,
+                                fontFamily: 'serif',
+                                letterSpacing: 1.0,
+                              ),
+                            ),
+                          ),
+                          if (isDesktop) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: GmuColors.goldMuted.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: GmuColors.goldMuted.withValues(alpha: 0.35)),
+                              ),
+                              child: Text(
+                                isDriver ? 'DRIVER PORTAL' : 'FLEET PORTAL',
+                                style: const TextStyle(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  color: GmuColors.gold,
+                                  letterSpacing: 1.2,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const Text(
+                        'Innovating Minds',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontStyle: FontStyle.italic,
+                          fontFamily: 'serif',
+                          color: Color(0xCCF6D782),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (user != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: GmuColors.maroonDeep.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: GmuColors.goldMuted.withValues(alpha: 0.3)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.person_outline, size: 15, color: GmuColors.goldMuted),
+                        const SizedBox(width: 6),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: isDesktop ? 150 : 90),
+                          child: Text(
+                            user.fullName.isNotEmpty ? user.fullName : user.username,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GmuColors.gold),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: GmuColors.goldMuted,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            user.role,
+                            style: const TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: GmuColors.maroon,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          // Main Content + Desktop Persistent Sidebar
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isDesktop)
+                  Container(
+                    width: 256,
+                    decoration: const BoxDecoration(
+                      color: GmuColors.maroonDark,
+                      border: Border(right: BorderSide(color: Color(0x664C0519))),
+                    ),
+                    child: _buildSidebarContent(sections, auth, closeDrawer: false),
+                  ),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.all(isDesktop ? 28 : 14),
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1280),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: widget.child,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSidebarContent(List<NavSectionDef> sections, AuthProvider auth, {required bool closeDrawer}) {
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        children: [
+          Expanded(
+            child: ListView(
+              children: [
+                for (final sec in sections) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(left: 10, top: 8, bottom: 6),
+                    child: Text(
+                      sec.title,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: GmuColors.goldMuted,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
+                  for (final item in sec.items)
+                    _SidebarNavButton(
+                      item: item,
+                      isActive: _isRouteActive(item.route),
+                      onTap: () {
+                        if (closeDrawer) Navigator.of(context).pop();
+                        widget.onNavigate(item.route);
+                      },
+                    ),
+                  const SizedBox(height: 12),
+                ],
+              ],
+            ),
+          ),
+          const Divider(color: Color(0x66881337)),
+          const SizedBox(height: 6),
+          InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () async {
+              if (closeDrawer) Navigator.of(context).pop();
+              await auth.logout();
+            },
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: const Row(
+                children: [
+                  Icon(Icons.logout, size: 17, color: Color(0xFFFDA4AF)),
+                  SizedBox(width: 10),
+                  Text(
+                    'Sign Out',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: Color(0xFFFECDD3)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _isRouteActive(String route) {
+    if (route == '/') return widget.currentRoute == '/';
+    if (route == '/requests' && widget.currentRoute.startsWith('/requests/')) return true;
+    return widget.currentRoute == route;
+  }
+}
+
+class _SidebarNavButton extends StatelessWidget {
+  final NavItemDef item;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  const _SidebarNavButton({
+    required this.item,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: isActive ? GmuColors.maroon : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: isActive
+                ? const Border(
+                    left: BorderSide(color: GmuColors.goldMuted, width: 4),
+                  )
+                : null,
+          ),
+          child: Row(
+            children: [
+              Icon(item.icon, size: 17, color: GmuColors.goldMuted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  item.label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: isActive ? GmuColors.gold : const Color(0xCCFFE4E6),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
