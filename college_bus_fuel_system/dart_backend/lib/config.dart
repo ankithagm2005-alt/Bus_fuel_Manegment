@@ -53,15 +53,14 @@ class AppConfig {
     jwtSecretKey = getVal('JWT_SECRET_KEY', 'jwt-college-fuel-auth-token-super-secure-key-2026');
     port = int.tryParse(getVal('PORT', '5000')) ?? 5000;
     
-    // Resolve upload folder path safely relative to repository root
+    // Resolve upload folder path inside dart_backend
     final rawUpload = getVal('UPLOAD_FOLDER', 'uploads/bills');
     final scriptDir = Directory.current.path;
-    if (Directory('$scriptDir/../backend/$rawUpload').existsSync()) {
-      uploadFolder = Directory('$scriptDir/../backend/$rawUpload').absolute.path;
-    } else if (Directory('$scriptDir/../backend/uploads/bills').existsSync()) {
-      uploadFolder = Directory('$scriptDir/../backend/uploads/bills').absolute.path;
+    final directPath = Directory('$scriptDir/$rawUpload');
+    if (directPath.existsSync() || !Directory('$scriptDir/dart_backend/$rawUpload').existsSync()) {
+      uploadFolder = directPath.absolute.path;
     } else {
-      uploadFolder = Directory('$scriptDir/uploads/bills').absolute.path;
+      uploadFolder = Directory('$scriptDir/dart_backend/$rawUpload').absolute.path;
     }
 
     // Ensure uploads directory exists

@@ -36,9 +36,9 @@ backup_*
 bill_images_manifest_*.json
 
 # User Uploads & Receipts (protect privacy and avoid large binaries)
-backend/uploads/bills/*
+dart_backend/uploads/bills/*
 uploads/bills/*
-!backend/uploads/bills/.gitkeep
+!dart_backend/uploads/bills/.gitkeep
 !uploads/bills/.gitkeep
 
 # Node / React Frontend

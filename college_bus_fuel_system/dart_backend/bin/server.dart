@@ -59,10 +59,7 @@ void main(List<String> args) async {
 
   // Static serving for Flutter Web Frontend & Driver App
   final baseDir = Directory.current.path;
-  final flutterWebDist = Directory('$baseDir/../flutter_web/build/web');
-  final frontendDist = flutterWebDist.existsSync()
-      ? flutterWebDist
-      : Directory('$baseDir/../frontend/dist');
+  final frontendDist = Directory('$baseDir/../flutter_web/build/web');
   final driverAppDist = Directory('$baseDir/../driver_app/build/web');
 
   // Unified Handler Pipeline
@@ -95,7 +92,7 @@ void main(List<String> args) async {
           return Response.notFound('Driver App build not found.');
         }
 
-        // React frontend static route / SPA fallback
+        // Flutter Web frontend static route / SPA fallback
         if (frontendDist.existsSync()) {
           final staticFrontendHandler = createStaticHandler(
             frontendDist.path,
