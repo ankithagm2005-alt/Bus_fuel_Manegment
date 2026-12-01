@@ -271,16 +271,10 @@ class _AppShellState extends State<AppShell> {
                   child: Align(
                     alignment: Alignment.topLeft,
                     child: SingleChildScrollView(
-                      padding: EdgeInsets.all(isDesktop ? 28 : 14),
-                      child: Align(
-                        alignment: Alignment.topLeft,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 1280),
-                          child: SizedBox(
-                            width: double.infinity,
-                            child: widget.child,
-                          ),
-                        ),
+                      padding: EdgeInsets.all(isDesktop ? 24 : 14),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: widget.child,
                       ),
                     ),
                   ),

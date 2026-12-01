@@ -96,7 +96,7 @@ class _AuditLogsScreenState extends State<AuditLogsScreen> {
                               )),
                               DataCell(Text(log['action']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, color: GmuColors.blue700))),
                               DataCell(Text('${log['entity_type'] ?? ''} ${log['entity_id'] != null ? '#${log['entity_id']}' : ''}', style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5))),
-                              DataCell(SizedBox(width: 320, child: Text(log['details']?.toString() ?? '—', overflow: TextOverflow.ellipsis, maxLines: 2, style: const TextStyle(fontSize: 12)))),
+                              DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 340), child: Text(log['details']?.toString() ?? '—', overflow: TextOverflow.ellipsis, maxLines: 2, style: const TextStyle(fontSize: 12)))),
                               DataCell(Text(log['ip_address']?.toString() ?? '127.0.0.1', style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: GmuColors.slate400))),
                             ],
                           );

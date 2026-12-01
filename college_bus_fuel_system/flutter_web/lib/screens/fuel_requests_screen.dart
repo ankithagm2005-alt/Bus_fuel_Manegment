@@ -164,7 +164,7 @@ class _FuelRequestsScreenState extends State<FuelRequestsScreen> {
                               )),
                               DataCell(Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text('${r['fuel_litres']} L', style: const TextStyle(fontWeight: FontWeight.w700, fontFamily: 'monospace')),
                                   Text('${IstFormatter.formatInr(num.tryParse(r['rate_per_litre']?.toString() ?? '0'), decimals: 2)} / L', style: const TextStyle(fontSize: 10.5, color: GmuColors.slate500, fontFamily: 'monospace')),

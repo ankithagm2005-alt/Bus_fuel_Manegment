@@ -221,6 +221,7 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
                     ),
                     const SizedBox(height: 14),
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: TextField(
@@ -309,7 +310,7 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
                           DataCell(Text(t['ticket_number']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, color: GmuColors.maroon))),
                           DataCell(Text(t['bus_number']?.toString() ?? '')),
                           DataCell(Text('${t['requested_litres']} L', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700))),
-                          DataCell(SizedBox(width: 220, child: Text(t['reason']?.toString() ?? '', overflow: TextOverflow.ellipsis))),
+                          DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 280), child: Text(t['reason']?.toString() ?? '', overflow: TextOverflow.ellipsis, maxLines: 2))),
                           DataCell(StatusBadge(status: t['status']?.toString() ?? 'PENDING', ticketMode: true)),
                           DataCell(
                             canBill

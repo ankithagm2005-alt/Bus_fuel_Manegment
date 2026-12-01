@@ -249,16 +249,10 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: GmuColors.amber200),
             ),
-            child: SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 16,
-              runSpacing: 12,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final infoSection = Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Container(
                       width: 42,
@@ -267,45 +261,48 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                       child: const Icon(Icons.local_gas_station, color: GmuColors.gold),
                     ),
                     const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            const Text('Approved Fuel Authorization', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, fontFamily: 'serif')),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(color: GmuColors.maroon.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-                              child: Text(activeTicket['ticket_number']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 11.5, color: GmuColors.maroon)),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: activeTicket['dispense_status'] == 'DISPENSED' ? GmuColors.emerald50 : GmuColors.amber50,
-                                borderRadius: BorderRadius.circular(999),
-                                border: Border.all(color: activeTicket['dispense_status'] == 'DISPENSED' ? GmuColors.emerald200 : GmuColors.amber200),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              const Text('Approved Fuel Authorization', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, fontFamily: 'serif')),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(color: GmuColors.maroon.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
+                                child: Text(activeTicket['ticket_number']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 11.5, color: GmuColors.maroon)),
                               ),
-                              child: Text(
-                                activeTicket['dispense_status'] == 'DISPENSED'
-                                    ? 'Dispensed (${activeTicket['dispensed_litres'] ?? activeTicket['approved_litres']} L)'
-                                    : 'Ready for Dispensing',
-                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: activeTicket['dispense_status'] == 'DISPENSED' ? GmuColors.emerald800 : GmuColors.amber800),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: activeTicket['dispense_status'] == 'DISPENSED' ? GmuColors.emerald50 : GmuColors.amber50,
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(color: activeTicket['dispense_status'] == 'DISPENSED' ? GmuColors.emerald200 : GmuColors.amber200),
+                                ),
+                                child: Text(
+                                  activeTicket['dispense_status'] == 'DISPENSED'
+                                      ? 'Dispensed (${activeTicket['dispensed_litres'] ?? activeTicket['approved_litres']} L)'
+                                      : 'Ready for Dispensing',
+                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: activeTicket['dispense_status'] == 'DISPENSED' ? GmuColors.emerald800 : GmuColors.amber800),
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Bus: ${activeTicket['bus_number']} • Approved: ${activeTicket['approved_litres'] ?? activeTicket['requested_litres']} L Diesel • Expires: ${IstFormatter.formatDateTimeIST(activeTicket['qr_expires_at'])}',
-                          style: const TextStyle(fontSize: 12, color: GmuColors.slate600),
-                        ),
-                      ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Bus: ${activeTicket['bus_number']} • Approved: ${activeTicket['approved_litres'] ?? activeTicket['requested_litres']} L Diesel • Expires: ${IstFormatter.formatDateTimeIST(activeTicket['qr_expires_at'])}',
+                            style: const TextStyle(fontSize: 12, color: GmuColors.slate600),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
-                ),
-                Row(
+                );
+                final rightActions = Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (activeTicket['qr_token'] != null && activeTicket['dispense_status'] != 'DISPENSED')
@@ -322,9 +319,27 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                       style: IconButton.styleFrom(backgroundColor: Colors.white, side: const BorderSide(color: GmuColors.slate200)),
                     ),
                   ],
-                ),
-              ],
-              ),
+                );
+
+                if (constraints.maxWidth >= 720) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: infoSection),
+                      const SizedBox(width: 16),
+                      rightActions,
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    infoSection,
+                    const SizedBox(height: 12),
+                    Align(alignment: Alignment.centerRight, child: rightActions),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: 18),

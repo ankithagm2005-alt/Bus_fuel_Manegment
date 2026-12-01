@@ -25,6 +25,7 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> {
   Map<String, dynamic>? _data;
   bool _loading = true;
   bool _downloadingPdf = false;
+  String _errorMsg = '';
 
   @override
   void initState() {
@@ -33,14 +34,18 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> {
   }
 
   Future<void> _fetchAnalytics() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _errorMsg = '';
+    });
     try {
       final params = (_period == 'custom' && _customStart.isNotEmpty && _customEnd.isNotEmpty)
           ? {'period': 'monthly', 'start_date': _customStart, 'end_date': _customEnd}
           : {'period': _period, 'offset': _offset.toString()};
       final res = await ApiClient.get('/analytics/periodic-report', params: params);
       if (mounted) setState(() => _data = res);
-    } catch (_) {
+    } catch (e) {
+      if (mounted) setState(() => _errorMsg = e.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -247,6 +252,35 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> {
           ),
         ),
         const SizedBox(height: 16),
+
+        if (_errorMsg.isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: GmuColors.rose50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: GmuColors.rose200),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline, color: GmuColors.rose700, size: 18),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Unable to load analytics report: $_errorMsg',
+                    style: const TextStyle(color: GmuColors.rose700, fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _fetchAnalytics,
+                  child: const Text('Retry', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ],
+            ),
+          ),
+        ],
 
         // 4 Summary Cards
         LayoutBuilder(

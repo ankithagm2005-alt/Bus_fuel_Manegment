@@ -229,11 +229,8 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
           // Top Bunk Navbar
           Container(
             color: GmuColors.maroon,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1024),
-                child: Row(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            child: Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(7),
@@ -270,22 +267,16 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                     ),
                   ],
                 ),
-              ),
-            ),
           ),
 
           Expanded(
             child: Align(
-              alignment: Alignment.topCenter,
+              alignment: Alignment.topLeft,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 900),
-                    child: SizedBox(
-                      width: double.infinity,
-                      child: Column(
+                padding: const EdgeInsets.all(24),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
                     children: [
                       if (_errorMsg.isNotEmpty)
                         Container(
@@ -331,8 +322,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                       const SizedBox(height: 22),
                       _buildHistoryTable(),
                     ],
-                      ),
-                    ),
                   ),
                 ),
               ),

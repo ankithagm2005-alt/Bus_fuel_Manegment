@@ -117,23 +117,17 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [
-                  const Column(
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const leftCol = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Bill Review Status Distribution', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: GmuColors.slate900)),
                       SizedBox(height: 2),
                       Text('Mutual status breakdown of all submitted institution fuel records', style: TextStyle(fontSize: 12, color: GmuColors.slate500)),
                     ],
-                  ),
-                  Container(
+                  );
+                  final stationChip = Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
                       color: GmuColors.slate50,
@@ -144,9 +138,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       'Authorized Station: IOC DEALERS, DSS FUEL SOUK',
                       style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: GmuColors.slate700),
                     ),
-                  ),
-                ],
-                ),
+                  );
+                  if (constraints.maxWidth >= 640) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const Expanded(child: leftCol),
+                        const SizedBox(width: 12),
+                        stationChip,
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      leftCol,
+                      const SizedBox(height: 8),
+                      stationChip,
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 14),
               const Divider(height: 1, color: GmuColors.slate100),
