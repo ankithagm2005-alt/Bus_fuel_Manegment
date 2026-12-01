@@ -3,7 +3,6 @@ import 'package:image_picker/image_picker.dart';
 import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../widgets/page_header.dart';
-import '../widgets/qr_ticket_dialog.dart';
 
 class SubmitFuelBillScreen extends StatefulWidget {
   final VoidCallback? onBack;
@@ -26,7 +25,6 @@ class SubmitFuelBillScreen extends StatefulWidget {
 class _SubmitFuelBillScreenState extends State<SubmitFuelBillScreen> {
   List<Map<String, dynamic>> _approvedTickets = [];
   Map<String, dynamic>? _ticketStatus;
-  Map<String, dynamic>? _selectedTicket;
   String _selectedTicketId = '';
   String _selectedBusId = '';
   String _fuelType = 'DIESEL';
@@ -75,7 +73,6 @@ class _SubmitFuelBillScreenState extends State<SubmitFuelBillScreen> {
   }
 
   void _applyTicket(Map<String, dynamic> t) {
-    _selectedTicket = t;
     _selectedTicketId = t['id'].toString();
     _selectedBusId = t['bus_id'].toString();
     _fuelType = t['fuel_type']?.toString() ?? 'DIESEL';
@@ -269,53 +266,6 @@ class _SubmitFuelBillScreenState extends State<SubmitFuelBillScreen> {
                       setState(() => _applyTicket(chosen));
                     },
                   ),
-                  if (_selectedTicket != null &&
-                      _selectedTicket!['qr_token'] != null &&
-                      _selectedTicket!['qr_token'].toString().trim().isNotEmpty &&
-                      _selectedTicket!['dispense_status'] != 'DISPENSED') ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: GmuColors.amber50,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: GmuColors.amber200),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.qr_code_2, color: GmuColors.maroon, size: 22),
-                          const SizedBox(width: 10),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Awaiting Petrol Bunk QR Scan',
-                                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: GmuColors.amber950),
-                                ),
-                                SizedBox(height: 2),
-                                Text(
-                                  'Show this QR code to the Petrol Bunk Operator to confirm fuel dispensing before submitting your bill.',
-                                  style: TextStyle(fontSize: 11.5, color: GmuColors.amber800),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          ElevatedButton.icon(
-                            onPressed: () => QrTicketDialog.show(context, _selectedTicket!),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: GmuColors.maroon,
-                              foregroundColor: GmuColors.gold,
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            ),
-                            icon: const Icon(Icons.qr_code_2, size: 16),
-                            label: const Text('View QR Code', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 16),
 
                   // Upload Receipt Photo Box
