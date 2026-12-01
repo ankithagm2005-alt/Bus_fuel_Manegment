@@ -61,7 +61,7 @@ class StatusBadge extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
@@ -74,6 +74,7 @@ class StatusBadge extends StatelessWidget {
           const SizedBox(width: 5),
           Text(
             label,
+            softWrap: false,
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,

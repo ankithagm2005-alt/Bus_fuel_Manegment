@@ -306,7 +306,6 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                           DataColumn(label: Text('ACTIONS'), numeric: true),
                         ],
                         rows: filtered.map((t) {
-                          final isPending = t['status'] == 'PENDING';
                           final dispensed = t['dispense_status'] == 'DISPENSED';
                           return DataRow(
                             cells: [
@@ -326,49 +325,18 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                               )),
                               DataCell(StatusBadge(status: t['status']?.toString() ?? 'PENDING', ticketMode: true)),
                               DataCell(Text(IstFormatter.formatDateTimeIST(t['created_at']), style: const TextStyle(fontSize: 11.5, color: GmuColors.slate600))),
-                              DataCell(Row(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  OutlinedButton.icon(
-                                    onPressed: () => _showTicketDetail(t),
-                                    style: OutlinedButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                      minimumSize: const Size(0, 32),
-                                      side: const BorderSide(color: GmuColors.slate200),
-                                    ),
-                                    icon: const Icon(Icons.visibility_outlined, size: 15, color: GmuColors.slate700),
-                                    label: const Text('View', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
+                              DataCell(
+                                OutlinedButton.icon(
+                                  onPressed: () => _showTicketDetail(t),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    minimumSize: const Size(0, 32),
+                                    side: const BorderSide(color: GmuColors.slate200),
                                   ),
-                                  if (isPending) ...[
-                                    const SizedBox(width: 6),
-                                    ElevatedButton.icon(
-                                      onPressed: () => _approve(t),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: GmuColors.emerald600,
-                                        foregroundColor: Colors.white,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        minimumSize: const Size(0, 32),
-                                        elevation: 0,
-                                      ),
-                                      icon: const Icon(Icons.check, size: 14),
-                                      label: const Text('Approve', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    OutlinedButton.icon(
-                                      onPressed: () => _reject(t),
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        minimumSize: const Size(0, 32),
-                                        side: const BorderSide(color: GmuColors.rose200),
-                                        foregroundColor: GmuColors.rose700,
-                                      ),
-                                      icon: const Icon(Icons.close, size: 14),
-                                      label: const Text('Reject', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
-                                    ),
-                                  ],
-                                ],
-                              )),
+                                  icon: const Icon(Icons.visibility_outlined, size: 15, color: GmuColors.slate700),
+                                  label: const Text('View', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
+                                ),
+                              ),
                             ],
                           );
                         }).toList(),
