@@ -162,11 +162,16 @@ class _GmuBarChartCardState extends State<GmuBarChartCard> {
                                               ),
                                             ),
                                             const SizedBox(height: 6),
-                                            Text(
-                                              item.shortLabel,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontSize: 10, color: GmuColors.slate500),
+                                            SizedBox(
+                                              height: 16,
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  item.shortLabel,
+                                                  maxLines: 1,
+                                                  style: const TextStyle(fontSize: 10, color: GmuColors.slate500, fontWeight: FontWeight.w500),
+                                                ),
+                                              ),
                                             ),
                                           ],
                                         ),

@@ -4,6 +4,7 @@ import '../services/api_client.dart';
 import '../services/auth_provider.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
+import '../widgets/page_header.dart';
 import '../widgets/secure_bill_modal.dart';
 import '../widgets/status_badge.dart';
 
@@ -157,42 +158,12 @@ class _FuelDetailReviewScreenState extends State<FuelDetailReviewScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  onPressed: widget.onBack,
-                  icon: const Icon(Icons.arrow_back),
-                  style: IconButton.styleFrom(backgroundColor: Colors.white, side: const BorderSide(color: GmuColors.slate200)),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(rec['reference_code']?.toString() ?? '', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, fontFamily: 'monospace')),
-                        const SizedBox(width: 10),
-                        StatusBadge(status: rec['status']?.toString() ?? 'PENDING'),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Submitted by ${rec['driver_name']} for ${rec['bus_number']} on ${IstFormatter.formatDateTimeIST(rec['bill_date'])}',
-                      style: const TextStyle(fontSize: 12, color: GmuColors.slate500),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+        PageHeader(
+          title: rec['reference_code']?.toString() ?? '',
+          subtitle: 'Submitted by ${rec['driver_name']} for ${rec['bus_number']} on ${IstFormatter.formatDateTimeIST(rec['bill_date'])}',
+          onBack: widget.onBack,
+          badge: StatusBadge(status: rec['status']?.toString() ?? 'PENDING'),
+          actions: [
             ElevatedButton.icon(
               onPressed: () => SecureBillModal.show(context, rec),
               style: ElevatedButton.styleFrom(backgroundColor: GmuColors.blue700, foregroundColor: Colors.white),
@@ -200,7 +171,6 @@ class _FuelDetailReviewScreenState extends State<FuelDetailReviewScreen> {
               label: const Text('Inspect Receipt Document', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
             ),
           ],
-          ),
         ),
         const SizedBox(height: 16),
 

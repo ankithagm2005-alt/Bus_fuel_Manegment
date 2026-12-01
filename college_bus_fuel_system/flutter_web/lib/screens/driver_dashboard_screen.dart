@@ -352,6 +352,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
 
         // Assigned Bus Details
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: GmuColors.slate200)),
           child: Column(
@@ -389,10 +390,12 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
               else
                 LayoutBuilder(
                   builder: (context, constraints) {
-                    final w = (constraints.maxWidth - 12) / 2;
+                    final cols = constraints.maxWidth >= 720 ? 3 : 2;
+                    const gap = 12.0;
+                    final w = (constraints.maxWidth - gap * (cols - 1)) / cols;
                     return Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
+                      spacing: gap,
+                      runSpacing: gap,
                       children: [
                         _busTile(w, 'BUS NUMBER', _assignedBus!['bus_number']?.toString() ?? '—', mono: true),
                         _busTile(w, 'REGISTRATION', _assignedBus!['registration_number']?.toString() ?? '—', mono: true),

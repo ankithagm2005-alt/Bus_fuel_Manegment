@@ -3,9 +3,12 @@ import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
 import '../widgets/full_width_table.dart';
+import '../widgets/page_header.dart';
 
 class FleetManagementScreen extends StatefulWidget {
-  const FleetManagementScreen({super.key});
+  final VoidCallback? onBack;
+
+  const FleetManagementScreen({super.key, this.onBack});
 
   @override
   State<FleetManagementScreen> createState() => _FleetManagementScreenState();
@@ -188,37 +191,19 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('College Bus Fleet Inventory', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
-                SizedBox(height: 2),
-                Text('Configure buses, monitor fuel tank ratings, and manage permanent driver assignments', style: TextStyle(fontSize: 12.5, color: GmuColors.slate500)),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OutlinedButton.icon(onPressed: _fetchData, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh', style: TextStyle(fontSize: 12))),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  onPressed: () => _openBusDialog(),
-                  style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white),
-                  icon: const Icon(Icons.add, size: 17, color: GmuColors.goldMuted),
-                  label: const Text('Add Vehicle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
-                ),
-              ],
+        PageHeader(
+          title: 'College Bus Fleet Inventory',
+          subtitle: 'Configure buses, monitor fuel tank ratings, and manage permanent driver assignments',
+          onBack: widget.onBack,
+          actions: [
+            OutlinedButton.icon(onPressed: _fetchData, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh', style: TextStyle(fontSize: 12))),
+            ElevatedButton.icon(
+              onPressed: () => _openBusDialog(),
+              style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white),
+              icon: const Icon(Icons.add, size: 17, color: GmuColors.goldMuted),
+              label: const Text('Add Vehicle', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
             ),
           ],
-          ),
         ),
         const SizedBox(height: 16),
         if (_errorMsg.isNotEmpty) _banner(_errorMsg, GmuColors.rose50, GmuColors.rose200, GmuColors.rose700),
@@ -232,17 +217,16 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
               ? const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator(color: GmuColors.maroon)))
               : FullWidthTable(
                   child: DataTable(
-                    headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                     columns: const [
-                      DataColumn(label: Text('BUS LABEL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('REGISTRATION #', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('MODEL & FUEL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('ROUTE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('TANK', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('ODOMETER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('ASSIGNED DRIVER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('ACTIONS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
+                      DataColumn(label: Text('BUS LABEL')),
+                      DataColumn(label: Text('REGISTRATION #')),
+                      DataColumn(label: Text('MODEL & FUEL')),
+                      DataColumn(label: Text('ROUTE')),
+                      DataColumn(label: Text('TANK'), numeric: true),
+                      DataColumn(label: Text('ODOMETER'), numeric: true),
+                      DataColumn(label: Text('ASSIGNED DRIVER')),
+                      DataColumn(label: Text('STATUS')),
+                      DataColumn(label: Text('ACTIONS'), numeric: true),
                     ],
                     rows: _buses.map((b) {
                       final active = b['status'] == 'ACTIVE';

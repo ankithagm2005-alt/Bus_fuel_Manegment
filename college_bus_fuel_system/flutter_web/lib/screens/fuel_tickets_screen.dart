@@ -3,10 +3,13 @@ import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
 import '../widgets/full_width_table.dart';
+import '../widgets/page_header.dart';
 import '../widgets/status_badge.dart';
 
 class FuelTicketsScreen extends StatefulWidget {
-  const FuelTicketsScreen({super.key});
+  final VoidCallback? onBack;
+
+  const FuelTicketsScreen({super.key, this.onBack});
 
   @override
   State<FuelTicketsScreen> createState() => _FuelTicketsScreenState();
@@ -208,18 +211,11 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Fuel Authorization Tickets', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
-                  SizedBox(height: 2),
-                  Text('Review pre-refuelling requests, approve QR authorizations, or reject invalid requests', style: TextStyle(fontSize: 12.5, color: GmuColors.slate500)),
-                ],
-              ),
-            ),
+        PageHeader(
+          title: 'Fuel Authorization Tickets',
+          subtitle: 'Review pre-refuelling requests, approve QR authorizations, or reject invalid requests',
+          onBack: widget.onBack,
+          actions: [
             OutlinedButton.icon(
               onPressed: _fetchTickets,
               icon: const Icon(Icons.refresh, size: 16),
@@ -300,15 +296,14 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                     )
                   : FullWidthTable(
                       child: DataTable(
-                        headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                         columns: const [
-                          DataColumn(label: Text('TICKET #', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('DRIVER & BUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('VOLUME', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('DISPENSE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('RAISED AT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('ACTIONS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
+                          DataColumn(label: Text('TICKET #')),
+                          DataColumn(label: Text('DRIVER & BUS')),
+                          DataColumn(label: Text('VOLUME')),
+                          DataColumn(label: Text('DISPENSE')),
+                          DataColumn(label: Text('STATUS')),
+                          DataColumn(label: Text('RAISED AT')),
+                          DataColumn(label: Text('ACTIONS'), numeric: true),
                         ],
                         rows: filtered.map((t) {
                           final isPending = t['status'] == 'PENDING';
@@ -333,22 +328,43 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                               DataCell(Text(IstFormatter.formatDateTimeIST(t['created_at']), style: const TextStyle(fontSize: 11.5, color: GmuColors.slate600))),
                               DataCell(Row(
                                 mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
-                                  IconButton(
-                                    tooltip: 'View Ticket',
+                                  OutlinedButton.icon(
                                     onPressed: () => _showTicketDetail(t),
-                                    icon: const Icon(Icons.visibility_outlined, size: 18, color: GmuColors.slate600),
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      minimumSize: const Size(0, 32),
+                                      side: const BorderSide(color: GmuColors.slate200),
+                                    ),
+                                    icon: const Icon(Icons.visibility_outlined, size: 15, color: GmuColors.slate700),
+                                    label: const Text('View', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
                                   ),
                                   if (isPending) ...[
-                                    IconButton(
-                                      tooltip: 'Approve',
+                                    const SizedBox(width: 6),
+                                    ElevatedButton.icon(
                                       onPressed: () => _approve(t),
-                                      icon: const Icon(Icons.check_circle, size: 19, color: GmuColors.emerald600),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: GmuColors.emerald600,
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        minimumSize: const Size(0, 32),
+                                        elevation: 0,
+                                      ),
+                                      icon: const Icon(Icons.check, size: 14),
+                                      label: const Text('Approve', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                                     ),
-                                    IconButton(
-                                      tooltip: 'Reject',
+                                    const SizedBox(width: 6),
+                                    OutlinedButton.icon(
                                       onPressed: () => _reject(t),
-                                      icon: const Icon(Icons.cancel, size: 19, color: GmuColors.rose600),
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        minimumSize: const Size(0, 32),
+                                        side: const BorderSide(color: GmuColors.rose200),
+                                        foregroundColor: GmuColors.rose700,
+                                      ),
+                                      icon: const Icon(Icons.close, size: 14),
+                                      label: const Text('Reject', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
                                     ),
                                   ],
                                 ],

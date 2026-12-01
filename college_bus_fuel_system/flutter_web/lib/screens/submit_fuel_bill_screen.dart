@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
+import '../widgets/page_header.dart';
 
 class SubmitFuelBillScreen extends StatefulWidget {
+  final VoidCallback? onBack;
   final int? preselectedTicketId;
   final VoidCallback onSuccessNavigateToBills;
   final VoidCallback onGoRaiseTicket;
 
   const SubmitFuelBillScreen({
     super.key,
+    this.onBack,
     this.preselectedTicketId,
     required this.onSuccessNavigateToBills,
     required this.onGoRaiseTicket,
@@ -193,9 +196,11 @@ class _SubmitFuelBillScreenState extends State<SubmitFuelBillScreen> {
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Submit Fuel Bill', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
-          const SizedBox(height: 2),
-          const Text('Record refuelling voucher, attach printed pump slip photo, and log odometer', style: TextStyle(fontSize: 12.5, color: GmuColors.slate500)),
+          PageHeader(
+            title: 'Submit Fuel Bill',
+            subtitle: 'Record refuelling voucher, attach printed pump slip photo, and log odometer',
+            onBack: widget.onBack,
+          ),
           const SizedBox(height: 18),
 
           if (_approvedTickets.isEmpty)

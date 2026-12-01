@@ -5,12 +5,14 @@ import '../services/auth_provider.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
 import '../widgets/full_width_table.dart';
+import '../widgets/page_header.dart';
 import '../widgets/status_badge.dart';
 
 class RaiseFuelTicketScreen extends StatefulWidget {
+  final VoidCallback? onBack;
   final ValueChanged<int> onProceedToSubmitBill;
 
-  const RaiseFuelTicketScreen({super.key, required this.onProceedToSubmitBill});
+  const RaiseFuelTicketScreen({super.key, this.onBack, required this.onProceedToSubmitBill});
 
   @override
   State<RaiseFuelTicketScreen> createState() => _RaiseFuelTicketScreenState();
@@ -128,23 +130,16 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(12)),
-              child: const Icon(Icons.confirmation_number, color: GmuColors.goldMuted, size: 22),
-            ),
-            const SizedBox(width: 12),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Raise Fuel Ticket', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
-                Text('Submit pre-refuelling authorization request for Administrator approval', style: TextStyle(fontSize: 12.5, color: GmuColors.slate500)),
-              ],
-            ),
-          ],
+        PageHeader(
+          title: 'Raise Fuel Ticket',
+          subtitle: 'Submit pre-refuelling authorization request for Administrator approval',
+          onBack: widget.onBack,
+          leadingIcon: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(10)),
+            child: const Icon(Icons.confirmation_number, color: GmuColors.goldMuted, size: 20),
+          ),
         ),
         const SizedBox(height: 16),
 
@@ -299,14 +294,13 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
               else
                 FullWidthTable(
                   child: DataTable(
-                    headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                     columns: const [
-                      DataColumn(label: Text('TICKET #', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
-                      DataColumn(label: Text('BUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
-                      DataColumn(label: Text('LITRES', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
-                      DataColumn(label: Text('REASON', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
-                      DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
-                      DataColumn(label: Text('ACTION', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
+                      DataColumn(label: Text('TICKET #')),
+                      DataColumn(label: Text('BUS')),
+                      DataColumn(label: Text('LITRES'), numeric: true),
+                      DataColumn(label: Text('REASON')),
+                      DataColumn(label: Text('STATUS')),
+                      DataColumn(label: Text('ACTION'), numeric: true),
                     ],
                     rows: _tickets.map((t) {
                       final canBill = t['status'] == 'APPROVED';

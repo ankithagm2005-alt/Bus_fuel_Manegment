@@ -3,9 +3,12 @@ import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
 import '../widgets/full_width_table.dart';
+import '../widgets/page_header.dart';
 
 class AuditLogsScreen extends StatefulWidget {
-  const AuditLogsScreen({super.key});
+  final VoidCallback? onBack;
+
+  const AuditLogsScreen({super.key, this.onBack});
 
   @override
   State<AuditLogsScreen> createState() => _AuditLogsScreenState();
@@ -39,25 +42,13 @@ class _AuditLogsScreenState extends State<AuditLogsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Regulatory Audit Trail', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
-                SizedBox(height: 2),
-                Text('Immutable log of all administrative actions, status transitions, and data submissions', style: TextStyle(fontSize: 12.5, color: GmuColors.slate500)),
-              ],
-            ),
+        PageHeader(
+          title: 'Regulatory Audit Trail',
+          subtitle: 'Immutable log of all administrative actions, status transitions, and data submissions',
+          onBack: widget.onBack,
+          actions: [
             OutlinedButton.icon(onPressed: _fetchLogs, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh Trail', style: TextStyle(fontSize: 12))),
           ],
-          ),
         ),
         const SizedBox(height: 16),
 
@@ -84,15 +75,14 @@ class _AuditLogsScreenState extends State<AuditLogsScreen> {
                   ? const Padding(padding: EdgeInsets.all(36), child: Center(child: Text('No audit records found.', style: TextStyle(color: GmuColors.slate400))))
                   : FullWidthTable(
                       child: DataTable(
-                        headingRowColor: WidgetStateProperty.all(GmuColors.slate100),
                         columns: const [
-                          DataColumn(label: Text('TIMESTAMP', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate700))),
-                          DataColumn(label: Text('ACTOR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate700))),
-                          DataColumn(label: Text('ROLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate700))),
-                          DataColumn(label: Text('ACTION', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate700))),
-                          DataColumn(label: Text('ENTITY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate700))),
-                          DataColumn(label: Text('EVENT DETAILS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate700))),
-                          DataColumn(label: Text('IP ADDRESS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate700))),
+                          DataColumn(label: Text('TIMESTAMP')),
+                          DataColumn(label: Text('ACTOR')),
+                          DataColumn(label: Text('ROLE')),
+                          DataColumn(label: Text('ACTION')),
+                          DataColumn(label: Text('ENTITY')),
+                          DataColumn(label: Text('EVENT DETAILS')),
+                          DataColumn(label: Text('IP ADDRESS'), numeric: true),
                         ],
                         rows: _logs.map((log) {
                           return DataRow(

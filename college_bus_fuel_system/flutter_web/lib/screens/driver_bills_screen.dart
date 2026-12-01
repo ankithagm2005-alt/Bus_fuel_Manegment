@@ -3,12 +3,15 @@ import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
 import '../widgets/full_width_table.dart';
+import '../widgets/page_header.dart';
 import '../widgets/secure_bill_modal.dart';
 import '../widgets/stat_card.dart';
 import '../widgets/status_badge.dart';
 
 class DriverBillsScreen extends StatefulWidget {
-  const DriverBillsScreen({super.key});
+  final VoidCallback? onBack;
+
+  const DriverBillsScreen({super.key, this.onBack});
 
   @override
   State<DriverBillsScreen> createState() => _DriverBillsScreenState();
@@ -72,40 +75,22 @@ class _DriverBillsScreenState extends State<DriverBillsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Driver Bills & Fuel Receipts', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(color: GmuColors.goldMuted, borderRadius: BorderRadius.circular(999)),
-                      child: const Text('AUDIT PORTAL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GmuColors.maroonDeep)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                const Text('Browse, inspect, and verify fuel claims, scanned bill receipts, and odometer readings', style: TextStyle(fontSize: 12.5, color: GmuColors.slate500)),
-              ],
-            ),
+        PageHeader(
+          title: 'Driver Bills & Fuel Receipts',
+          subtitle: 'Browse, inspect, and verify fuel claims, scanned bill receipts, and odometer readings',
+          onBack: widget.onBack,
+          badge: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(color: GmuColors.goldMuted, borderRadius: BorderRadius.circular(999)),
+            child: const Text('AUDIT PORTAL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GmuColors.maroonDeep)),
+          ),
+          actions: [
             OutlinedButton.icon(
               onPressed: _fetchData,
               icon: const Icon(Icons.refresh, size: 16),
               label: const Text('Refresh Bills', style: TextStyle(fontSize: 12)),
             ),
           ],
-          ),
         ),
         const SizedBox(height: 16),
 
@@ -133,45 +118,68 @@ class _DriverBillsScreenState extends State<DriverBillsScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: GmuColors.slate200)),
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              SizedBox(
-                width: 260,
-                child: TextField(
-                  onChanged: (v) => setState(() => _search = v),
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search ref, driver, bus, station...'),
-                ),
-              ),
-              SizedBox(
-                width: 220,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _selectedDriverId,
-                  decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
-                  items: [
-                    DropdownMenuItem(value: '', child: Text('All Drivers (${_drivers.length})', style: const TextStyle(fontSize: 12.5))),
-                    ..._drivers.map((d) => DropdownMenuItem(value: d['id'].toString(), child: Text('${d['full_name']}', style: const TextStyle(fontSize: 12.5)))),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final searchField = TextField(
+                onChanged: (v) => setState(() => _search = v),
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.search, size: 18), hintText: 'Search ref, driver, bus, station...'),
+              );
+              final driverDrop = DropdownButtonFormField<String>(
+                initialValue: _selectedDriverId,
+                isExpanded: true,
+                decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                items: [
+                  DropdownMenuItem(value: '', child: Text('All Drivers (${_drivers.length})', style: const TextStyle(fontSize: 12.5), overflow: TextOverflow.ellipsis)),
+                  ..._drivers.map((d) => DropdownMenuItem(value: d['id'].toString(), child: Text('${d['full_name']}', style: const TextStyle(fontSize: 12.5), overflow: TextOverflow.ellipsis))),
+                ],
+                onChanged: (v) => setState(() => _selectedDriverId = v ?? ''),
+              );
+              final statusDrop = DropdownButtonFormField<String>(
+                initialValue: _statusFilter,
+                isExpanded: true,
+                decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+                items: [
+                  DropdownMenuItem(value: '', child: Text('All Processed (${processed.length})', style: const TextStyle(fontSize: 12.5), overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: 'APPROVED', child: Text('Approved (${approved.length})', style: const TextStyle(fontSize: 12.5), overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: 'REJECTED', child: Text('Rejected (${rejected.length})', style: const TextStyle(fontSize: 12.5), overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: 'CORRECTION_REQUIRED', child: Text('Correction Needed (${correction.length})', style: const TextStyle(fontSize: 12.5), overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() => _statusFilter = v ?? ''),
+              );
+
+              if (constraints.maxWidth >= 720) {
+                return Row(
+                  children: [
+                    Expanded(flex: 3, child: searchField),
+                    const SizedBox(width: 12),
+                    Expanded(flex: 2, child: driverDrop),
+                    const SizedBox(width: 12),
+                    Expanded(flex: 2, child: statusDrop),
+                    if (_selectedDriverId.isNotEmpty || _statusFilter.isNotEmpty || _search.isNotEmpty) ...[
+                      const SizedBox(width: 10),
+                      TextButton(
+                        onPressed: () => setState(() {
+                          _selectedDriverId = '';
+                          _statusFilter = '';
+                          _search = '';
+                        }),
+                        child: const Text('Clear', style: TextStyle(color: GmuColors.rose700, fontWeight: FontWeight.w700, fontSize: 12)),
+                      ),
+                    ],
                   ],
-                  onChanged: (v) => setState(() => _selectedDriverId = v ?? ''),
-                ),
-              ),
-              SizedBox(
-                width: 210,
-                child: DropdownButtonFormField<String>(
-                  initialValue: _statusFilter,
-                  decoration: const InputDecoration(contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
-                  items: [
-                    DropdownMenuItem(value: '', child: Text('All Processed (${processed.length})', style: const TextStyle(fontSize: 12.5))),
-                    DropdownMenuItem(value: 'APPROVED', child: Text('Approved (${approved.length})', style: const TextStyle(fontSize: 12.5))),
-                    DropdownMenuItem(value: 'REJECTED', child: Text('Rejected (${rejected.length})', style: const TextStyle(fontSize: 12.5))),
-                    DropdownMenuItem(value: 'CORRECTION_REQUIRED', child: Text('Correction Needed (${correction.length})', style: const TextStyle(fontSize: 12.5))),
-                  ],
-                  onChanged: (v) => setState(() => _statusFilter = v ?? ''),
-                ),
-              ),
-            ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  searchField,
+                  const SizedBox(height: 10),
+                  driverDrop,
+                  const SizedBox(height: 10),
+                  statusDrop,
+                ],
+              );
+            },
           ),
         ),
         const SizedBox(height: 16),
@@ -186,16 +194,15 @@ class _DriverBillsScreenState extends State<DriverBillsScreen> {
                   ? const Padding(padding: EdgeInsets.all(36), child: Center(child: Text('No processed fuel bills match the filter.', style: TextStyle(color: GmuColors.slate400))))
                   : FullWidthTable(
                       child: DataTable(
-                        headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                         columns: const [
-                          DataColumn(label: Text('REF CODE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('DRIVER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('BUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('DATE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('VOLUME', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('TOTAL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('RECEIPT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
+                          DataColumn(label: Text('REF CODE')),
+                          DataColumn(label: Text('DRIVER')),
+                          DataColumn(label: Text('BUS')),
+                          DataColumn(label: Text('DATE')),
+                          DataColumn(label: Text('VOLUME'), numeric: true),
+                          DataColumn(label: Text('TOTAL'), numeric: true),
+                          DataColumn(label: Text('STATUS')),
+                          DataColumn(label: Text('RECEIPT'), numeric: true),
                         ],
                         rows: filtered.map((r) {
                           return DataRow(
@@ -210,8 +217,13 @@ class _DriverBillsScreenState extends State<DriverBillsScreen> {
                               DataCell(
                                 OutlinedButton.icon(
                                   onPressed: () => SecureBillModal.show(context, r),
-                                  icon: const Icon(Icons.visibility_outlined, size: 15),
-                                  label: const Text('Inspect', style: TextStyle(fontSize: 11.5)),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    minimumSize: const Size(0, 32),
+                                    side: const BorderSide(color: GmuColors.slate200),
+                                  ),
+                                  icon: const Icon(Icons.visibility_outlined, size: 15, color: GmuColors.slate700),
+                                  label: const Text('Inspect', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
                                 ),
                               ),
                             ],

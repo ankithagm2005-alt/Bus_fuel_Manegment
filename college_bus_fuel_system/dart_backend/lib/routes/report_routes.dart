@@ -28,18 +28,29 @@ Router reportRoutes() {
     String periodLabel;
     String filePeriod;
 
+    const monthNames = [
+      '', 'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+
+    const monthAbbr = [
+      '', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    String fmtCalDate(DateTime dt) => '${dt.day.toString().padLeft(2, '0')} ${monthAbbr[dt.month]} ${dt.year}';
+
     if (startDateStr != null && endDateStr != null && startDateStr.isNotEmpty && endDateStr.isNotEmpty) {
       final s = IstDateUtils.parseDate(startDateStr);
       final e = IstDateUtils.parseDate(endDateStr);
       if (s != null && e != null) {
         startDt = DateTime.utc(s.year, s.month, s.day, 0, 0, 0);
         endDt = DateTime.utc(e.year, e.month, e.day, 23, 59, 59);
-        periodLabel = 'Custom Period (${IstDateUtils.formatIstDate(startDt)} - ${IstDateUtils.formatIstDate(endDt)})';
+        periodLabel = 'Custom Period (${fmtCalDate(startDt)} - ${fmtCalDate(endDt)})';
         filePeriod = 'Custom';
       } else {
         startDt = DateTime.utc(anchorDate.year, anchorDate.month, 1, 0, 0, 0);
         endDt = DateTime.utc(anchorDate.year, anchorDate.month + 1, 0, 23, 59, 59);
-        periodLabel = 'Monthly Report (${IstDateUtils.formatIstDate(startDt)})';
+        periodLabel = 'Monthly Report (${monthNames[startDt.month]} ${startDt.year})';
         filePeriod = 'Monthly';
       }
     } else if (period == 'weekly') {
@@ -48,7 +59,7 @@ Router reportRoutes() {
       final startOfWeek = targetDate.subtract(Duration(days: weekday - 1));
       startDt = DateTime.utc(startOfWeek.year, startOfWeek.month, startOfWeek.day, 0, 0, 0);
       endDt = startDt.add(const Duration(days: 6, hours: 23, minutes: 59, seconds: 59));
-      periodLabel = 'Weekly Report (${IstDateUtils.formatIstDate(startDt)} - ${IstDateUtils.formatIstDate(endDt)})';
+      periodLabel = 'Weekly Report (${fmtCalDate(startDt)} - ${fmtCalDate(endDt)})';
       filePeriod = 'Weekly_${startDt.year}${startDt.month.toString().padLeft(2, '0')}${startDt.day.toString().padLeft(2, '0')}';
     } else if (period == 'yearly') {
       final y = anchorDate.year + offset;
@@ -72,7 +83,7 @@ Router reportRoutes() {
       final lastDay = DateTime.utc(y, m + 1, 0).day;
       startDt = DateTime.utc(y, m, 1, 0, 0, 0);
       endDt = DateTime.utc(y, m, lastDay, 23, 59, 59);
-      periodLabel = 'Monthly Report (${startDt.month}/${startDt.year})';
+      periodLabel = 'Monthly Report (${monthNames[m]} $y)';
       filePeriod = 'Monthly_${y}_${m.toString().padLeft(2, '0')}';
     }
 
@@ -82,7 +93,7 @@ Router reportRoutes() {
         '${endDt.hour.toString().padLeft(2, '0')}:${endDt.minute.toString().padLeft(2, '0')}:${endDt.second.toString().padLeft(2, '0')}';
 
     final records = await DB.queryRows(
-      'SELECT r.*, u.full_name as driver_name, b.bus_number '
+      'SELECT r.*, u.full_name as driver_name, b.bus_number, b.registration_number '
       'FROM fuel_records r '
       'LEFT JOIN users u ON r.driver_id = u.id '
       'LEFT JOIN buses b ON r.bus_id = b.id '
@@ -95,27 +106,59 @@ Router reportRoutes() {
     double totalLitres = 0;
     double approvedSpend = 0;
     double approvedLitres = 0;
+    int approvedCount = 0;
+    int pendingCount = 0;
+    int rejectedCount = 0;
     final busIds = <dynamic>{};
+    final busMap = <String, Map<String, dynamic>>{};
 
     for (final r in records) {
       final cost = double.tryParse(r['total_cost']?.toString() ?? '0.0') ?? 0.0;
       final lit = double.tryParse(r['fuel_litres']?.toString() ?? '0.0') ?? 0.0;
+      final st = (r['status']?.toString() ?? '').toUpperCase();
       totalSpend += cost;
       totalLitres += lit;
       if (r['bus_id'] != null) busIds.add(r['bus_id']);
-      if (r['status'] == 'APPROVED') {
+      if (st == 'APPROVED') {
+        approvedCount++;
         approvedSpend += cost;
         approvedLitres += lit;
+      } else if (st == 'PENDING') {
+        pendingCount++;
+      } else if (st == 'REJECTED') {
+        rejectedCount++;
       }
+
+      final busNum = (r['bus_number'] ?? 'Unassigned').toString();
+      final regNum = (r['registration_number'] ?? '').toString();
+      final bm = busMap.putIfAbsent(busNum, () => {
+        'bus_number': busNum,
+        'registration_number': regNum,
+        'logs': 0,
+        'litres': 0.0,
+        'spend': 0.0,
+      });
+      bm['logs'] = (bm['logs'] as int) + 1;
+      bm['litres'] = (bm['litres'] as double) + lit;
+      bm['spend'] = (bm['spend'] as double) + cost;
     }
+
+    final avgRate = totalLitres > 0 ? (totalSpend / totalLitres) : 0.0;
+    final busSummary = busMap.values.toList()
+      ..sort((a, b) => (b['spend'] as double).compareTo(a['spend'] as double));
 
     final summary = {
       'total_spend': totalSpend,
       'total_litres': totalLitres,
       'approved_spend': approvedSpend,
       'approved_litres': approvedLitres,
+      'approved_count': approvedCount,
+      'pending_count': pendingCount,
+      'rejected_count': rejectedCount,
+      'average_rate': avgRate,
       'total_records': records.length,
       'buses_count': busIds.length,
+      'bus_summary': busSummary,
     };
 
     final pdfBytes = await PdfReportService.generateFuelReportPdf(

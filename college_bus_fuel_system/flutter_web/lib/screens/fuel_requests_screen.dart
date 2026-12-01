@@ -3,12 +3,14 @@ import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
 import '../widgets/full_width_table.dart';
+import '../widgets/page_header.dart';
 import '../widgets/status_badge.dart';
 
 class FuelRequestsScreen extends StatefulWidget {
+  final VoidCallback? onBack;
   final ValueChanged<int> onReviewRecord;
 
-  const FuelRequestsScreen({super.key, required this.onReviewRecord});
+  const FuelRequestsScreen({super.key, this.onBack, required this.onReviewRecord});
 
   @override
   State<FuelRequestsScreen> createState() => _FuelRequestsScreenState();
@@ -51,47 +53,29 @@ class _FuelRequestsScreenState extends State<FuelRequestsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('Fuel Submission Queue', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
-                    const SizedBox(width: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEF3C7),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: GmuColors.amber200),
-                      ),
-                      child: Text(
-                        'PENDING REVIEW ONLY (${_records.length})',
-                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GmuColors.amber950),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                const Text('Review pending driver fuel bills and approve or reject submissions', style: TextStyle(fontSize: 12.5, color: GmuColors.slate500)),
-              ],
+        PageHeader(
+          title: 'Fuel Submission Queue',
+          subtitle: 'Review pending driver fuel bills and approve or reject submissions',
+          onBack: widget.onBack,
+          badge: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFEF3C7),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: GmuColors.amber200),
             ),
+            child: Text(
+              'PENDING REVIEW ONLY (${_records.length})',
+              style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GmuColors.amber950),
+            ),
+          ),
+          actions: [
             OutlinedButton.icon(
               onPressed: _fetchRecords,
               icon: const Icon(Icons.refresh, size: 16),
               label: const Text('Refresh', style: TextStyle(fontSize: 12)),
             ),
           ],
-          ),
         ),
         const SizedBox(height: 16),
         Container(
@@ -130,17 +114,16 @@ class _FuelRequestsScreenState extends State<FuelRequestsScreen> {
                     )
                   : FullWidthTable(
                       child: DataTable(
-                        headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                         columns: const [
-                          DataColumn(label: Text('REF CODE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('BUS & FUEL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('DRIVER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('DATE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('VOLUME & RATE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('TOTAL COST', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('ODOMETER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                          DataColumn(label: Text('ACTIONS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
+                          DataColumn(label: Text('REF CODE')),
+                          DataColumn(label: Text('BUS & FUEL')),
+                          DataColumn(label: Text('DRIVER')),
+                          DataColumn(label: Text('DATE')),
+                          DataColumn(label: Text('VOLUME & RATE'), numeric: true),
+                          DataColumn(label: Text('TOTAL COST'), numeric: true),
+                          DataColumn(label: Text('ODOMETER'), numeric: true),
+                          DataColumn(label: Text('STATUS')),
+                          DataColumn(label: Text('ACTIONS'), numeric: true),
                         ],
                         rows: filtered.map((r) {
                           final id = int.tryParse(r['id']?.toString() ?? '0') ?? 0;

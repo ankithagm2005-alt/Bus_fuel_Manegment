@@ -51,16 +51,46 @@ class _RootRouter extends StatefulWidget {
 }
 
 class _RootRouterState extends State<_RootRouter> {
+  final List<String> _history = ['/'];
   String _currentRoute = '/';
   bool _showInitialSetup = false;
   int? _reviewRecordId;
   int? _submitTicketId;
+  int? _lastAuthUserId;
 
   void _navigate(String route) {
+    if (route == _currentRoute) return;
     setState(() {
+      if (route == '/') {
+        _history
+          ..clear()
+          ..add('/');
+      } else {
+        if (_history.isEmpty) _history.add('/');
+        _history.add(route);
+      }
       _currentRoute = route;
       if (!route.startsWith('/requests/')) _reviewRecordId = null;
       if (route != '/submit-bill') _submitTicketId = null;
+    });
+  }
+
+  void _goBack() {
+    setState(() {
+      if (_history.length > 1) {
+        _history.removeLast();
+        _currentRoute = _history.last;
+      } else {
+        _currentRoute = '/';
+      }
+      if (_currentRoute.startsWith('/requests/')) {
+        _reviewRecordId = int.tryParse(_currentRoute.split('/').last);
+      } else {
+        _reviewRecordId = null;
+      }
+      if (_currentRoute != '/submit-bill') {
+        _submitTicketId = null;
+      }
     });
   }
 
@@ -85,6 +115,15 @@ class _RootRouterState extends State<_RootRouter> {
     }
 
     if (!auth.isAuthenticated) {
+      if (_lastAuthUserId != null) {
+        _lastAuthUserId = null;
+        _currentRoute = '/';
+        _history
+          ..clear()
+          ..add('/');
+        _reviewRecordId = null;
+        _submitTicketId = null;
+      }
       if (_showInitialSetup) {
         return InitialSetupScreen(
           onBackToLogin: () => setState(() => _showInitialSetup = false),
@@ -95,7 +134,18 @@ class _RootRouterState extends State<_RootRouter> {
       );
     }
 
-    // Petrol Bunk Operator gets dedicated full-screen portal
+    // Reset navigation stack when switching user accounts
+    if (_lastAuthUserId != auth.user?.id) {
+      _lastAuthUserId = auth.user?.id;
+      _currentRoute = '/';
+      _history
+        ..clear()
+        ..add('/');
+      _reviewRecordId = null;
+      _submitTicketId = null;
+    }
+
+    // Petrol Bunk Operator gets dedicated full-screen portal (main dashboard, no back arrow)
     if (auth.isBunk) {
       return const BunkDashboardScreen();
     }
@@ -106,9 +156,13 @@ class _RootRouterState extends State<_RootRouter> {
       switch (_currentRoute) {
         case '/raise-ticket':
           body = RaiseFuelTicketScreen(
+            onBack: _goBack,
             onProceedToSubmitBill: (ticketId) {
               setState(() {
                 _submitTicketId = ticketId;
+                if (_history.isEmpty || _history.last != '/submit-bill') {
+                  _history.add('/submit-bill');
+                }
                 _currentRoute = '/submit-bill';
               });
             },
@@ -116,6 +170,7 @@ class _RootRouterState extends State<_RootRouter> {
           break;
         case '/submit-bill':
           body = SubmitFuelBillScreen(
+            onBack: _goBack,
             preselectedTicketId: _submitTicketId,
             onSuccessNavigateToBills: () => _navigate('/my-bills'),
             onGoRaiseTicket: () => _navigate('/raise-ticket'),
@@ -123,7 +178,7 @@ class _RootRouterState extends State<_RootRouter> {
           break;
         case '/my-bills':
         case '/driver-bills':
-          body = const DriverMyBillsScreen();
+          body = DriverMyBillsScreen(onBack: _goBack);
           break;
         case '/':
         default:
@@ -134,37 +189,40 @@ class _RootRouterState extends State<_RootRouter> {
       if (_currentRoute.startsWith('/requests/') && _reviewRecordId != null) {
         body = FuelDetailReviewScreen(
           recordId: _reviewRecordId!,
-          onBack: () => _navigate('/requests'),
+          onBack: _goBack,
         );
       } else {
         switch (_currentRoute) {
           case '/tickets':
-            body = const FuelTicketsScreen();
+            body = FuelTicketsScreen(onBack: _goBack);
             break;
           case '/requests':
             body = FuelRequestsScreen(
+              onBack: _goBack,
               onReviewRecord: (id) {
                 setState(() {
                   _reviewRecordId = id;
-                  _currentRoute = '/requests/$id';
+                  final target = '/requests/$id';
+                  _history.add(target);
+                  _currentRoute = target;
                 });
               },
             );
             break;
           case '/drivers':
-            body = const DriverBillsScreen();
+            body = DriverBillsScreen(onBack: _goBack);
             break;
           case '/fleet':
-            body = const FleetManagementScreen();
+            body = FleetManagementScreen(onBack: _goBack);
             break;
           case '/users':
-            body = const UserManagementScreen();
+            body = UserManagementScreen(onBack: _goBack);
             break;
           case '/analytics':
-            body = const AnalyticsReportsScreen();
+            body = AnalyticsReportsScreen(onBack: _goBack);
             break;
           case '/audit':
-            body = const AuditLogsScreen();
+            body = AuditLogsScreen(onBack: _goBack);
             break;
           case '/':
           default:

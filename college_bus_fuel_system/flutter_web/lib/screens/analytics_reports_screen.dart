@@ -5,10 +5,13 @@ import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
 import '../widgets/bar_chart_card.dart';
 import '../widgets/full_width_table.dart';
+import '../widgets/page_header.dart';
 import '../widgets/stat_card.dart';
 
 class AnalyticsReportsScreen extends StatefulWidget {
-  const AnalyticsReportsScreen({super.key});
+  final VoidCallback? onBack;
+
+  const AnalyticsReportsScreen({super.key, this.onBack});
 
   @override
   State<AnalyticsReportsScreen> createState() => _AnalyticsReportsScreenState();
@@ -113,37 +116,19 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Analytics & Fuel Reports', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
-                SizedBox(height: 2),
-                Text('Fuel consumption trends, institutional expenditure, and bus fleet performance', style: TextStyle(fontSize: 12.5, color: GmuColors.slate500)),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OutlinedButton.icon(onPressed: _loading ? null : _fetchAnalytics, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh', style: TextStyle(fontSize: 12))),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  onPressed: _downloadingPdf ? null : _downloadPdf,
-                  style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white),
-                  icon: const Icon(Icons.picture_as_pdf, size: 17, color: GmuColors.gold),
-                  label: Text(_downloadingPdf ? 'Generating PDF...' : 'Download PDF Report', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
-                ),
-              ],
+        PageHeader(
+          title: 'Analytics & Fuel Reports',
+          subtitle: 'Fuel consumption trends, institutional expenditure, and bus fleet performance',
+          onBack: widget.onBack,
+          actions: [
+            OutlinedButton.icon(onPressed: _loading ? null : _fetchAnalytics, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh', style: TextStyle(fontSize: 12))),
+            ElevatedButton.icon(
+              onPressed: _downloadingPdf ? null : _downloadPdf,
+              style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white),
+              icon: const Icon(Icons.picture_as_pdf, size: 17, color: GmuColors.gold),
+              label: Text(_downloadingPdf ? 'Generating PDF...' : 'Download PDF Report', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
             ),
           ],
-          ),
         ),
         const SizedBox(height: 16),
 
@@ -367,15 +352,14 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> {
               else
                 FullWidthTable(
                   child: DataTable(
-                    headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                     columns: const [
-                      DataColumn(label: Text('BUS LABEL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('REGISTRATION #', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('MODEL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('TOTAL FUEL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('TOTAL SPEND', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('LOGS COUNT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('AVG ECONOMY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
+                      DataColumn(label: Text('BUS LABEL')),
+                      DataColumn(label: Text('REGISTRATION #')),
+                      DataColumn(label: Text('MODEL')),
+                      DataColumn(label: Text('TOTAL FUEL'), numeric: true),
+                      DataColumn(label: Text('TOTAL SPEND'), numeric: true),
+                      DataColumn(label: Text('LOGS COUNT'), numeric: true),
+                      DataColumn(label: Text('AVG ECONOMY'), numeric: true),
                     ],
                     rows: busList.map((b) {
                       final cost = num.tryParse((b['total_cost'] ?? b['approved_cost'] ?? b['total_spend'] ?? 0).toString()) ?? 0;

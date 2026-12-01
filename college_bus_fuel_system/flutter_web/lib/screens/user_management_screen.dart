@@ -4,9 +4,12 @@ import '../services/api_client.dart';
 import '../services/auth_provider.dart';
 import '../theme/gmu_theme.dart';
 import '../widgets/full_width_table.dart';
+import '../widgets/page_header.dart';
 
 class UserManagementScreen extends StatefulWidget {
-  const UserManagementScreen({super.key});
+  final VoidCallback? onBack;
+
+  const UserManagementScreen({super.key, this.onBack});
 
   @override
   State<UserManagementScreen> createState() => _UserManagementScreenState();
@@ -177,37 +180,19 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 10,
-          children: [
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Personnel & Role Management', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
-                SizedBox(height: 2),
-                Text('Safely provision Drivers, Petrol Bunk Operators, and Fleet Administrators', style: TextStyle(fontSize: 12.5, color: GmuColors.slate500)),
-              ],
-            ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OutlinedButton.icon(onPressed: _fetchUsers, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh', style: TextStyle(fontSize: 12))),
-                const SizedBox(width: 8),
-                ElevatedButton.icon(
-                  onPressed: _openCreateDialog,
-                  style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white),
-                  icon: const Icon(Icons.add, size: 17, color: GmuColors.goldMuted),
-                  label: const Text('Create Account', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
-                ),
-              ],
+        PageHeader(
+          title: 'Personnel & Role Management',
+          subtitle: 'Safely provision Drivers, Petrol Bunk Operators, and Fleet Administrators',
+          onBack: widget.onBack,
+          actions: [
+            OutlinedButton.icon(onPressed: _fetchUsers, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh', style: TextStyle(fontSize: 12))),
+            ElevatedButton.icon(
+              onPressed: _openCreateDialog,
+              style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white),
+              icon: const Icon(Icons.add, size: 17, color: GmuColors.goldMuted),
+              label: const Text('Create Account', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
             ),
           ],
-          ),
         ),
         const SizedBox(height: 16),
         if (_errorMsg.isNotEmpty) _banner(_errorMsg, GmuColors.rose50, GmuColors.rose200, GmuColors.rose700),
@@ -221,15 +206,14 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               ? const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator(color: GmuColors.maroon)))
               : FullWidthTable(
                   child: DataTable(
-                    headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                     columns: const [
-                      DataColumn(label: Text('FULL NAME', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('USERNAME', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('EMAIL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('ROLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('PHONE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
-                      DataColumn(label: Text('ACTIONS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: GmuColors.slate600))),
+                      DataColumn(label: Text('FULL NAME')),
+                      DataColumn(label: Text('USERNAME')),
+                      DataColumn(label: Text('EMAIL')),
+                      DataColumn(label: Text('ROLE')),
+                      DataColumn(label: Text('PHONE')),
+                      DataColumn(label: Text('STATUS')),
+                      DataColumn(label: Text('ACTIONS'), numeric: true),
                     ],
                     rows: _users.map((u) {
                       final active = u['is_active'] == true || u['is_active'] == 1;
@@ -257,14 +241,31 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           )),
                           DataCell(Row(
                             mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              IconButton(tooltip: 'Reset Password', onPressed: () => _resetPassword(u), icon: const Icon(Icons.key_outlined, size: 17, color: GmuColors.amber600)),
-                              if (uid != currentAdminId)
-                                IconButton(
-                                  tooltip: active ? 'Deactivate' : 'Activate',
-                                  onPressed: () => _toggleStatus(u),
-                                  icon: Icon(active ? Icons.toggle_on : Icons.toggle_off, size: 24, color: active ? GmuColors.emerald600 : GmuColors.slate400),
+                              OutlinedButton.icon(
+                                onPressed: () => _resetPassword(u),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                                  minimumSize: const Size(0, 32),
+                                  side: const BorderSide(color: GmuColors.slate200),
                                 ),
+                                icon: const Icon(Icons.key_outlined, size: 14, color: GmuColors.amber600),
+                                label: const Text('Password', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
+                              ),
+                              if (uid != currentAdminId) ...[
+                                const SizedBox(width: 6),
+                                OutlinedButton(
+                                  onPressed: () => _toggleStatus(u),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    minimumSize: const Size(0, 32),
+                                    side: BorderSide(color: active ? GmuColors.rose200 : GmuColors.emerald200),
+                                    foregroundColor: active ? GmuColors.rose700 : GmuColors.emerald700,
+                                  ),
+                                  child: Text(active ? 'Deactivate' : 'Activate', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                ),
+                              ],
                             ],
                           )),
                         ],
