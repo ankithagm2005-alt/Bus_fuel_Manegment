@@ -6,6 +6,7 @@ import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
 import '../widgets/full_width_table.dart';
 import '../widgets/page_header.dart';
+import '../widgets/qr_ticket_dialog.dart';
 import '../widgets/status_badge.dart';
 
 class RaiseFuelTicketScreen extends StatefulWidget {
@@ -314,11 +315,32 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
                           DataCell(StatusBadge(status: t['status']?.toString() ?? 'PENDING', ticketMode: true)),
                           DataCell(
                             canBill
-                                ? ElevatedButton.icon(
-                                    onPressed: () => widget.onProceedToSubmitBill(int.parse(t['id'].toString())),
-                                    style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: GmuColors.gold),
-                                    icon: const Icon(Icons.arrow_forward, size: 14),
-                                    label: const Text('Submit Bill', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                ? Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      if (t['qr_token'] != null &&
+                                          t['qr_token'].toString().trim().isNotEmpty &&
+                                          t['dispense_status'] != 'DISPENSED') ...[
+                                        OutlinedButton.icon(
+                                          onPressed: () => QrTicketDialog.show(context, t),
+                                          style: OutlinedButton.styleFrom(
+                                            foregroundColor: GmuColors.maroon,
+                                            side: const BorderSide(color: GmuColors.maroon),
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                          ),
+                                          icon: const Icon(Icons.qr_code_2, size: 15),
+                                          label: const Text('QR Code', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      ElevatedButton.icon(
+                                        onPressed: () => widget.onProceedToSubmitBill(int.parse(t['id'].toString())),
+                                        style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: GmuColors.gold),
+                                        icon: const Icon(Icons.arrow_forward, size: 14),
+                                        label: const Text('Submit Bill', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                      ),
+                                    ],
                                   )
                                 : const Text('—', style: TextStyle(color: GmuColors.slate400)),
                           ),
