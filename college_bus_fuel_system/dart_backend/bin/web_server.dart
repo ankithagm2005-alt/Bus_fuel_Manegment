@@ -64,7 +64,11 @@ void main(List<String> args) async {
       try {
         return await proxyApi(request);
       } catch (e) {
-        return Response.internalServerError(body: 'Backend API unavailable: $e');
+        return Response(
+          503,
+          body: '{"error":"Backend API server is offline (port 5000). Start dart_backend first."}',
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
       }
     }
 
