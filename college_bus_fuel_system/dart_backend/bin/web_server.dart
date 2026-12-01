@@ -59,7 +59,19 @@ void main(List<String> args) async {
     );
   }
 
-  final handler = const Pipeline().addMiddleware(logRequests()).addHandler((Request request) async {
+  final handler = const Pipeline()
+      .addMiddleware(logRequests())
+      .addMiddleware((inner) => (Request req) async {
+            final res = await inner(req);
+            if (req.url.path == 'api' || req.url.path.startsWith('api/')) {
+              return res;
+            }
+            return res.change(headers: {
+              'cache-control': 'no-store, no-cache, must-revalidate, max-age=0',
+              'pragma': 'no-cache',
+            });
+          })
+      .addHandler((Request request) async {
     if (request.url.path == 'api' || request.url.path.startsWith('api/')) {
       try {
         return await proxyApi(request);
