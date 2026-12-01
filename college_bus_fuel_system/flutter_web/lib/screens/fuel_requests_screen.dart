@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
+import '../widgets/full_width_table.dart';
 import '../widgets/status_badge.dart';
 
 class FuelRequestsScreen extends StatefulWidget {
@@ -50,8 +51,10 @@ class _FuelRequestsScreenState extends State<FuelRequestsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
           runSpacing: 10,
@@ -88,6 +91,7 @@ class _FuelRequestsScreenState extends State<FuelRequestsScreen> {
               label: const Text('Refresh', style: TextStyle(fontSize: 12)),
             ),
           ],
+          ),
         ),
         const SizedBox(height: 16),
         Container(
@@ -124,8 +128,7 @@ class _FuelRequestsScreenState extends State<FuelRequestsScreen> {
                       padding: EdgeInsets.all(36),
                       child: Center(child: Text('No pending fuel submissions requiring review.', style: TextStyle(color: GmuColors.slate400, fontSize: 13))),
                     )
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                  : FullWidthTable(
                       child: DataTable(
                         headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                         columns: const [

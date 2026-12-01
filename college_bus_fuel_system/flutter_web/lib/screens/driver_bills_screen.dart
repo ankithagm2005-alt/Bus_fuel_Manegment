@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
+import '../widgets/full_width_table.dart';
 import '../widgets/secure_bill_modal.dart';
 import '../widgets/stat_card.dart';
 import '../widgets/status_badge.dart';
@@ -71,8 +72,10 @@ class _DriverBillsScreenState extends State<DriverBillsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
           runSpacing: 10,
@@ -102,6 +105,7 @@ class _DriverBillsScreenState extends State<DriverBillsScreen> {
               label: const Text('Refresh Bills', style: TextStyle(fontSize: 12)),
             ),
           ],
+          ),
         ),
         const SizedBox(height: 16),
 
@@ -126,6 +130,7 @@ class _DriverBillsScreenState extends State<DriverBillsScreen> {
 
         // Filters
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: GmuColors.slate200)),
           child: Wrap(
@@ -179,8 +184,7 @@ class _DriverBillsScreenState extends State<DriverBillsScreen> {
               ? const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator(color: GmuColors.maroon)))
               : filtered.isEmpty
                   ? const Padding(padding: EdgeInsets.all(36), child: Center(child: Text('No processed fuel bills match the filter.', style: TextStyle(color: GmuColors.slate400))))
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                  : FullWidthTable(
                       child: DataTable(
                         headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                         columns: const [

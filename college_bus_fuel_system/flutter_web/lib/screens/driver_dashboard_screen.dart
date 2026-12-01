@@ -249,8 +249,10 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: GmuColors.amber200),
             ),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
+            child: SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 16,
               runSpacing: 12,
@@ -322,6 +324,7 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                   ],
                 ),
               ],
+              ),
             ),
           ),
           const SizedBox(height: 18),

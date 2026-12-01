@@ -157,8 +157,10 @@ class _FuelDetailReviewScreenState extends State<FuelDetailReviewScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
           runSpacing: 10,
@@ -198,6 +200,7 @@ class _FuelDetailReviewScreenState extends State<FuelDetailReviewScreen> {
               label: const Text('Inspect Receipt Document', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
             ),
           ],
+          ),
         ),
         const SizedBox(height: 16),
 

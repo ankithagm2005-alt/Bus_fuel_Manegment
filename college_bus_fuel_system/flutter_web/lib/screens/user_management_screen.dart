@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../services/api_client.dart';
 import '../services/auth_provider.dart';
 import '../theme/gmu_theme.dart';
+import '../widgets/full_width_table.dart';
 
 class UserManagementScreen extends StatefulWidget {
   const UserManagementScreen({super.key});
@@ -176,8 +177,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
           runSpacing: 10,
@@ -204,6 +207,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               ],
             ),
           ],
+          ),
         ),
         const SizedBox(height: 16),
         if (_errorMsg.isNotEmpty) _banner(_errorMsg, GmuColors.rose50, GmuColors.rose200, GmuColors.rose700),
@@ -215,8 +219,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
           clipBehavior: Clip.antiAlias,
           child: _loading
               ? const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator(color: GmuColors.maroon)))
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
+              : FullWidthTable(
                   child: DataTable(
                     headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                     columns: const [

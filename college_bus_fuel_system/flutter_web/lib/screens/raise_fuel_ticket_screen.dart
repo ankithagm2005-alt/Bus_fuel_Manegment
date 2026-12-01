@@ -4,6 +4,7 @@ import '../services/api_client.dart';
 import '../services/auth_provider.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
+import '../widgets/full_width_table.dart';
 import '../widgets/status_badge.dart';
 
 class RaiseFuelTicketScreen extends StatefulWidget {
@@ -296,8 +297,7 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
               if (_tickets.isEmpty)
                 const Padding(padding: EdgeInsets.all(28), child: Center(child: Text('No fuel tickets raised yet.', style: TextStyle(color: GmuColors.slate400))))
               else
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
+                FullWidthTable(
                   child: DataTable(
                     headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                     columns: const [

@@ -4,6 +4,7 @@ import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
 import '../widgets/bar_chart_card.dart';
+import '../widgets/full_width_table.dart';
 import '../widgets/stat_card.dart';
 
 class AnalyticsReportsScreen extends StatefulWidget {
@@ -112,8 +113,10 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
           runSpacing: 10,
@@ -140,11 +143,13 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> {
               ],
             ),
           ],
+          ),
         ),
         const SizedBox(height: 16),
 
         // Period Selector Bar
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: GmuColors.slate200)),
           child: Wrap(
@@ -360,8 +365,7 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> {
                   child: Center(child: Text('No fuel entries recorded during this period.', style: TextStyle(color: GmuColors.slate400, fontSize: 12.5))),
                 )
               else
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
+                FullWidthTable(
                   child: DataTable(
                     headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                     columns: const [

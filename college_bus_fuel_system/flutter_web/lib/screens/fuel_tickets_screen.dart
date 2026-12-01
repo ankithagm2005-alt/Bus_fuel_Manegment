@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
+import '../widgets/full_width_table.dart';
 import '../widgets/status_badge.dart';
 
 class FuelTicketsScreen extends StatefulWidget {
@@ -235,6 +236,7 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
 
         // Filter tabs & search
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: Colors.white,
@@ -296,8 +298,7 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                       padding: EdgeInsets.all(36),
                       child: Center(child: Text('No fuel tickets match the current filter.', style: TextStyle(color: GmuColors.slate400, fontSize: 13))),
                     )
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                  : FullWidthTable(
                       child: DataTable(
                         headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                         columns: const [

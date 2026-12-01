@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
+import '../widgets/full_width_table.dart';
 
 class AuditLogsScreen extends StatefulWidget {
   const AuditLogsScreen({super.key});
@@ -38,8 +39,10 @@ class _AuditLogsScreenState extends State<AuditLogsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
           runSpacing: 10,
@@ -54,6 +57,7 @@ class _AuditLogsScreenState extends State<AuditLogsScreen> {
             ),
             OutlinedButton.icon(onPressed: _fetchLogs, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh Trail', style: TextStyle(fontSize: 12))),
           ],
+          ),
         ),
         const SizedBox(height: 16),
 
@@ -78,8 +82,7 @@ class _AuditLogsScreenState extends State<AuditLogsScreen> {
               ? const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator(color: GmuColors.maroon)))
               : _logs.isEmpty
                   ? const Padding(padding: EdgeInsets.all(36), child: Center(child: Text('No audit records found.', style: TextStyle(color: GmuColors.slate400))))
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                  : FullWidthTable(
                       child: DataTable(
                         headingRowColor: WidgetStateProperty.all(GmuColors.slate100),
                         columns: const [

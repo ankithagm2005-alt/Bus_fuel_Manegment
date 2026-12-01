@@ -4,6 +4,7 @@ import '../services/api_client.dart';
 import '../services/auth_provider.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
+import '../widgets/full_width_table.dart';
 import '../widgets/secure_bill_modal.dart';
 import '../widgets/status_badge.dart';
 
@@ -53,8 +54,10 @@ class _DriverMyBillsScreenState extends State<DriverMyBillsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
           runSpacing: 10,
@@ -81,11 +84,13 @@ class _DriverMyBillsScreenState extends State<DriverMyBillsScreen> {
             ),
             OutlinedButton.icon(onPressed: _fetchRecords, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh', style: TextStyle(fontSize: 12))),
           ],
+          ),
         ),
         const SizedBox(height: 16),
 
         // Filter & Search Bar
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: GmuColors.slate200)),
           child: Wrap(
@@ -128,8 +133,7 @@ class _DriverMyBillsScreenState extends State<DriverMyBillsScreen> {
               ? const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator(color: GmuColors.maroon)))
               : filtered.isEmpty
                   ? const Padding(padding: EdgeInsets.all(36), child: Center(child: Text('No fuel receipts found.', style: TextStyle(color: GmuColors.slate400))))
-                  : SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                  : FullWidthTable(
                       child: DataTable(
                         headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                         columns: const [

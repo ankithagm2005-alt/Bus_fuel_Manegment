@@ -7,6 +7,7 @@ import '../services/api_client.dart';
 import '../services/auth_provider.dart';
 import '../services/qr_scanner_bridge.dart';
 import '../theme/gmu_theme.dart';
+import '../widgets/full_width_table.dart';
 
 class BunkDashboardScreen extends StatefulWidget {
   const BunkDashboardScreen({super.key});
@@ -274,12 +275,17 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
           ),
 
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 900),
-                  child: Column(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 900),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Column(
                     children: [
                       if (_errorMsg.isNotEmpty)
                         Container(
@@ -325,6 +331,8 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                       const SizedBox(height: 22),
                       _buildHistoryTable(),
                     ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -644,8 +652,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
               child: Center(child: Text('No recent fueling records confirmed by this station account yet.', style: TextStyle(fontSize: 12, color: GmuColors.slate400))),
             )
           else
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            FullWidthTable(
               child: DataTable(
                 headingRowColor: WidgetStateProperty.all(GmuColors.slate100),
                 columns: const [

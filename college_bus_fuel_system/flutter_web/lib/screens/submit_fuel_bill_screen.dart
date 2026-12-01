@@ -188,8 +188,8 @@ class _SubmitFuelBillScreenState extends State<SubmitFuelBillScreen> {
 
     return Align(
       alignment: Alignment.topLeft,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 860),
+      child: SizedBox(
+        width: double.infinity,
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -200,6 +200,7 @@ class _SubmitFuelBillScreenState extends State<SubmitFuelBillScreen> {
 
           if (_approvedTickets.isEmpty)
             Container(
+              width: double.infinity,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: GmuColors.amber200)),
               child: Column(

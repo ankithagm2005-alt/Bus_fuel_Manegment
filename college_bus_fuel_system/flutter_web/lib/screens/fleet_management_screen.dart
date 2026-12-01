@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
+import '../widgets/full_width_table.dart';
 
 class FleetManagementScreen extends StatefulWidget {
   const FleetManagementScreen({super.key});
@@ -187,8 +188,10 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 12,
           runSpacing: 10,
@@ -215,6 +218,7 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
               ],
             ),
           ],
+          ),
         ),
         const SizedBox(height: 16),
         if (_errorMsg.isNotEmpty) _banner(_errorMsg, GmuColors.rose50, GmuColors.rose200, GmuColors.rose700),
@@ -226,8 +230,7 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
           clipBehavior: Clip.antiAlias,
           child: _loading
               ? const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator(color: GmuColors.maroon)))
-              : SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
+              : FullWidthTable(
                   child: DataTable(
                     headingRowColor: WidgetStateProperty.all(GmuColors.slate50),
                     columns: const [
