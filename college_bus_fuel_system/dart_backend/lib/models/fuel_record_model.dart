@@ -25,7 +25,6 @@ class FuelRecordModel {
   final String billImageFilename;
   final String status;
   final String? adminRemarks;
-  final String? vcRemarks;
   final String? correctionNotes;
   final int? reviewedBy;
   final String? reviewerName;
@@ -62,7 +61,6 @@ class FuelRecordModel {
     required this.billImageFilename,
     required this.status,
     this.adminRemarks,
-    this.vcRemarks,
     this.correctionNotes,
     this.reviewedBy,
     this.reviewerName,
@@ -109,7 +107,6 @@ class FuelRecordModel {
       billImageFilename: m['bill_image_filename']?.toString() ?? '',
       status: m['status']?.toString() ?? 'PENDING',
       adminRemarks: m['admin_remarks']?.toString(),
-      vcRemarks: m['vc_remarks']?.toString(),
       correctionNotes: m['correction_notes']?.toString(),
       reviewedBy: m['reviewed_by'] != null ? int.tryParse(m['reviewed_by'].toString()) : null,
       reviewerName: m['reviewer_name']?.toString(),
@@ -152,7 +149,6 @@ class FuelRecordModel {
       'bill_image_url': '/api/bills/$billImageFilename',
       'status': status,
       'admin_remarks': adminRemarks,
-      'vc_remarks': vcRemarks,
       'correction_notes': correctionNotes,
       'reviewed_by': reviewedBy,
       'reviewer_name': reviewerName,
