@@ -1,0 +1,4 @@
+college_bus_fuel_system/driver_app/android/** linguist-generated=true
+college_bus_fuel_system/driver_app/web/** linguist-generated=true
+college_bus_fuel_system/flutter_web/web/** linguist-generated=true
+college_bus_fuel_system/*.bat linguist-generated=true

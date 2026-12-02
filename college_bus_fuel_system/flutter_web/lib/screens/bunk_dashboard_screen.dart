@@ -1,8 +1,7 @@
-import 'dart:ui_web' as ui_web;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
-import 'package:web/web.dart' as web;
 import '../services/api_client.dart';
 import '../services/auth_provider.dart';
 import '../services/qr_scanner_bridge.dart';
@@ -17,10 +16,9 @@ class BunkDashboardScreen extends StatefulWidget {
 }
 
 class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
-  static bool _viewRegistered = false;
-
   final _tokenCtrl = TextEditingController();
   final _dispensedCtrl = TextEditingController();
+  MobileScannerController? _scannerCtrl;
 
   bool _verifying = false;
   bool _confirming = false;
@@ -38,22 +36,12 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
   @override
   void initState() {
     super.initState();
-    if (!_viewRegistered) {
-      ui_web.platformViewRegistry.registerViewFactory('gmu-qr-reader', (int viewId) {
-        final div = web.document.createElement('div') as web.HTMLDivElement;
-        div.id = 'qr-reader';
-        div.style.width = '100%';
-        div.style.minHeight = '280px';
-        return div;
-      });
-      _viewRegistered = true;
-    }
     _fetchHistory();
   }
 
   @override
   void dispose() {
-    QrScannerBridge.stopCamera();
+    _scannerCtrl?.dispose();
     _tokenCtrl.dispose();
     _dispensedCtrl.dispose();
     super.dispose();
@@ -73,33 +61,23 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
   }
 
   Future<void> _startCamera() async {
+    await _stopCamera();
     setState(() {
       _errorMsg = '';
+      _scannerCtrl = MobileScannerController(
+        formats: const [BarcodeFormat.qrCode],
+      );
       _cameraActive = true;
     });
-    await Future.delayed(const Duration(milliseconds: 200));
-    await QrScannerBridge.startCamera(
-      elementId: 'qr-reader',
-      onSuccess: (decoded) {
-        if (!mounted) return;
-        setState(() {
-          _cameraActive = false;
-          _tokenCtrl.text = decoded.trim();
-        });
-        _verifyToken(decoded.trim());
-      },
-      onError: (err) {
-        if (!mounted) return;
-        setState(() {
-          _cameraActive = false;
-          _errorMsg = 'Camera error: $err. You can use "Take Photo to Scan" or enter the token manually.';
-        });
-      },
-    );
   }
 
   Future<void> _stopCamera() async {
-    await QrScannerBridge.stopCamera();
+    final ctrl = _scannerCtrl;
+    _scannerCtrl = null;
+    if (ctrl != null) {
+      await ctrl.stop();
+      await ctrl.dispose();
+    }
     if (mounted) setState(() => _cameraActive = false);
   }
 
@@ -114,7 +92,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
     });
     try {
       final bytes = await file.readAsBytes();
-      final decoded = await QrScannerBridge.scanImageBytes(bytes, file.name);
+      final decoded = QrScannerBridge.decodeQrBytes(bytes);
       if (decoded.trim().isNotEmpty && mounted) {
         _tokenCtrl.text = decoded.trim();
         await _verifyToken(decoded.trim());
@@ -221,6 +199,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
+    final isWide = MediaQuery.of(context).size.width >= 768;
 
     return Scaffold(
       backgroundColor: GmuColors.slate100,
@@ -229,8 +208,11 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
           // Top Bunk Navbar
           Container(
             color: GmuColors.maroon,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Row(
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: isWide ? 24 : 14, vertical: 12),
+                child: Row(
                   children: [
                     Container(
                       padding: const EdgeInsets.all(7),
@@ -242,20 +224,27 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('PETROL BUNK OPERATOR PORTAL', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+                          Text(
+                            'PETROL BUNK OPERATOR PORTAL',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: isWide ? 16 : 13.5),
+                          ),
                           Text(
                             'Station: ${user?.fullName ?? user?.username ?? 'Authorized Station'}',
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 12),
                           ),
                         ],
                       ),
                     ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(color: const Color(0xFF6B1823), borderRadius: BorderRadius.circular(6)),
-                      child: Text('User: ${user?.username ?? ''}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                    ),
-                    const SizedBox(width: 10),
+                    if (isWide) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(color: const Color(0xFF6B1823), borderRadius: BorderRadius.circular(6)),
+                        child: Text('User: ${user?.username ?? ''}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                     ElevatedButton.icon(
                       onPressed: () async {
                         await _stopCamera();
@@ -267,61 +256,62 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                     ),
                   ],
                 ),
+              ),
+            ),
           ),
 
           Expanded(
             child: Align(
               alignment: Alignment.topLeft,
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    children: [
-                      if (_errorMsg.isNotEmpty)
-                        Container(
-                          width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 16),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: GmuColors.rose50,
-                            borderRadius: BorderRadius.circular(10),
-                            border: const Border(left: BorderSide(color: GmuColors.rose600, width: 4)),
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.all(isWide ? 24 : 14),
+                child: SafeArea(
+                  top: false,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      children: [
+                        if (_errorMsg.isNotEmpty)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: GmuColors.rose50,
+                              borderRadius: BorderRadius.circular(10),
+                              border: const Border(left: BorderSide(color: GmuColors.rose600, width: 4)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.error_outline, color: GmuColors.rose600),
+                                const SizedBox(width: 10),
+                                Expanded(child: Text(_errorMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.rose700))),
+                              ],
+                            ),
                           ),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.error_outline, color: GmuColors.rose600),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text('Dispensing Error', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: GmuColors.rose800)),
-                                    Text(_errorMsg, style: const TextStyle(fontSize: 12, color: GmuColors.rose700)),
-                                  ],
-                                ),
-                              ),
-                              TextButton(onPressed: () => setState(() => _errorMsg = ''), child: const Text('Dismiss')),
-                            ],
+
+                        if (_successMsg.isNotEmpty)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: GmuColors.emerald50,
+                              borderRadius: BorderRadius.circular(10),
+                              border: const Border(left: BorderSide(color: GmuColors.emerald600, width: 4)),
+                            ),
+                            child: Text(_successMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.emerald800)),
                           ),
-                        ),
 
-                      if (_successMsg.isNotEmpty && _confirmedReceipt == null)
-                        Container(
-                          width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 16),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(color: GmuColors.emerald50, borderRadius: BorderRadius.circular(10), border: Border.all(color: GmuColors.emerald200)),
-                          child: Text(_successMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.emerald800)),
-                        ),
+                        if (_confirmedReceipt != null) _buildConfirmedCard(),
+                        if (_ticketData == null && _confirmedReceipt == null) _buildScanCard(),
+                        if (_ticketData != null && _confirmedReceipt == null) _buildVerifyAndDispenseCard(),
 
-                      if (_confirmedReceipt != null) _buildConfirmedCard(),
-                      if (_ticketData == null && _confirmedReceipt == null) _buildScanCard(),
-                      if (_ticketData != null && _confirmedReceipt == null) _buildVerifyAndDispenseCard(),
-
-                      const SizedBox(height: 22),
-                      _buildHistoryTable(),
-                    ],
+                        const SizedBox(height: 22),
+                        _buildHistoryTable(),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -419,15 +409,15 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                     const Text('STEP 1: SCAN APPROVED FUEL QR CODE', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                   ],
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
                   children: [
                     OutlinedButton.icon(
                       onPressed: _scanningFile ? null : _scanPhotoFile,
                       icon: const Icon(Icons.image_outlined, size: 16),
                       label: Text(_scanningFile ? 'Scanning...' : 'Take Photo to Scan', style: const TextStyle(fontSize: 12)),
                     ),
-                    const SizedBox(width: 8),
                     ElevatedButton.icon(
                       onPressed: _cameraActive ? _stopCamera : _startCamera,
                       style: ElevatedButton.styleFrom(
@@ -448,14 +438,23 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (_cameraActive) ...[
+                if (_cameraActive && _scannerCtrl != null) ...[
                   Center(
                     child: Container(
                       width: 420,
                       height: 300,
                       decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(12)),
                       clipBehavior: Clip.antiAlias,
-                      child: const HtmlElementView(viewType: 'gmu-qr-reader'),
+                      child: MobileScanner(
+                        controller: _scannerCtrl,
+                        onDetect: (capture) {
+                          final raw = capture.barcodes.firstOrNull?.rawValue;
+                          if (raw != null && raw.trim().isNotEmpty) {
+                            _tokenCtrl.text = raw.trim();
+                            _verifyToken(raw.trim());
+                          }
+                        },
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),

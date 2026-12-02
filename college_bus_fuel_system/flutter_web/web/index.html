@@ -13,18 +13,8 @@
   <link rel="icon" type="image/png" href="gmu_emblem.png"/>
   <title>GM University • Bus Fuel Management System</title>
   <link rel="manifest" href="manifest.json">
-  <script src="html5-qrcode.min.js"></script>
-  <script src="qr_bridge.js"></script>
 </head>
 <body>
-  <div id="qr-file-dummy" style="display:none;"></div>
-  <script>
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(function(regs) {
-        for (var i = 0; i < regs.length; i++) { regs[i].unregister(); }
-      });
-    }
-  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

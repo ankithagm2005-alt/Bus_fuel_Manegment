@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import '../services/api_client.dart';
 import '../services/auth_provider.dart';
+import '../services/qr_scanner_bridge.dart';
 import '../theme/gmu_theme.dart';
 import '../widgets/full_width_table.dart';
 
@@ -15,9 +18,12 @@ class BunkDashboardScreen extends StatefulWidget {
 class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
   final _tokenCtrl = TextEditingController();
   final _dispensedCtrl = TextEditingController();
+  MobileScannerController? _scannerCtrl;
 
   bool _verifying = false;
   bool _confirming = false;
+  bool _cameraActive = false;
+  bool _scanningFile = false;
   bool _loadingHistory = false;
 
   Map<String, dynamic>? _ticketData;
@@ -35,6 +41,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
 
   @override
   void dispose() {
+    _scannerCtrl?.dispose();
     _tokenCtrl.dispose();
     _dispensedCtrl.dispose();
     super.dispose();
@@ -53,10 +60,56 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
     }
   }
 
+  Future<void> _startCamera() async {
+    await _stopCamera();
+    setState(() {
+      _errorMsg = '';
+      _scannerCtrl = MobileScannerController(
+        formats: const [BarcodeFormat.qrCode],
+      );
+      _cameraActive = true;
+    });
+  }
+
+  Future<void> _stopCamera() async {
+    final ctrl = _scannerCtrl;
+    _scannerCtrl = null;
+    if (ctrl != null) {
+      await ctrl.stop();
+      await ctrl.dispose();
+    }
+    if (mounted) setState(() => _cameraActive = false);
+  }
+
+  Future<void> _scanPhotoFile() async {
+    final picker = ImagePicker();
+    final file = await picker.pickImage(source: ImageSource.gallery);
+    if (file == null) return;
+
+    setState(() {
+      _scanningFile = true;
+      _errorMsg = '';
+    });
+    try {
+      final bytes = await file.readAsBytes();
+      final decoded = QrScannerBridge.decodeQrBytes(bytes);
+      if (decoded.trim().isNotEmpty && mounted) {
+        _tokenCtrl.text = decoded.trim();
+        await _verifyToken(decoded.trim());
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _errorMsg = 'Could not detect a clear QR code in the selected photo. Please enter the token manually.');
+      }
+    } finally {
+      if (mounted) setState(() => _scanningFile = false);
+    }
+  }
+
   Future<void> _verifyToken([String? override]) async {
     final token = (override ?? _tokenCtrl.text).trim();
     if (token.isEmpty) {
-      setState(() => _errorMsg = 'Please enter a valid QR token.');
+      setState(() => _errorMsg = 'Please enter or scan a valid QR token.');
       return;
     }
 
@@ -72,6 +125,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
       final res = await ApiClient.get('/bunk/verify-ticket/${Uri.encodeComponent(token)}');
       if (res['valid'] == true && res['ticket'] != null) {
         final t = res['ticket'] as Map<String, dynamic>;
+        await _stopCamera();
         if (mounted) {
           setState(() {
             _ticketData = t;
@@ -145,92 +199,125 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
+    final isWide = MediaQuery.of(context).size.width >= 768;
 
     return Scaffold(
       backgroundColor: GmuColors.slate100,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              color: GmuColors.maroon,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(color: const Color(0xFFFBBF24), borderRadius: BorderRadius.circular(8)),
-                    child: const Icon(Icons.local_gas_station, color: GmuColors.maroon, size: 20),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text('PETROL BUNK OPERATOR PORTAL', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
-                        Text(
-                          'Station: ${user?.fullName ?? user?.username ?? 'Authorized Station'}',
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 11.5),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  ElevatedButton.icon(
-                    onPressed: () async => auth.logout(),
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.14), foregroundColor: Colors.white),
-                    icon: const Icon(Icons.logout, size: 15),
-                    label: const Text('Logout', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
+      body: Column(
+        children: [
+          // Top Bunk Navbar
+          Container(
+            color: GmuColors.maroon,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: isWide ? 24 : 14, vertical: 12),
+                child: Row(
                   children: [
-                    if (_errorMsg.isNotEmpty)
-                      Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: GmuColors.rose50,
-                          borderRadius: BorderRadius.circular(10),
-                          border: const Border(left: BorderSide(color: GmuColors.rose600, width: 4)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.error_outline, color: GmuColors.rose600),
-                            const SizedBox(width: 10),
-                            Expanded(child: Text(_errorMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.rose700))),
-                          ],
-                        ),
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(color: const Color(0xFFFBBF24), borderRadius: BorderRadius.circular(8)),
+                      child: const Icon(Icons.local_gas_station, color: GmuColors.maroon, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'PETROL BUNK OPERATOR PORTAL',
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: isWide ? 16 : 13.5),
+                          ),
+                          Text(
+                            'Station: ${user?.fullName ?? user?.username ?? 'Authorized Station'}',
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 12),
+                          ),
+                        ],
                       ),
-                    if (_successMsg.isNotEmpty)
+                    ),
+                    if (isWide) ...[
                       Container(
-                        width: double.infinity,
-                        margin: const EdgeInsets.only(bottom: 16),
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: GmuColors.emerald50,
-                          borderRadius: BorderRadius.circular(10),
-                          border: const Border(left: BorderSide(color: GmuColors.emerald600, width: 4)),
-                        ),
-                        child: Text(_successMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.emerald800)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(color: const Color(0xFF6B1823), borderRadius: BorderRadius.circular(6)),
+                        child: Text('User: ${user?.username ?? ''}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
                       ),
-                    if (_confirmedReceipt != null) _buildConfirmedCard(),
-                    if (_ticketData == null && _confirmedReceipt == null) _buildScanCard(),
-                    if (_ticketData != null && _confirmedReceipt == null) _buildVerifyAndDispenseCard(),
-                    const SizedBox(height: 22),
-                    _buildHistoryTable(),
+                      const SizedBox(width: 10),
+                    ],
+                    ElevatedButton.icon(
+                      onPressed: () async {
+                        await _stopCamera();
+                        await auth.logout();
+                      },
+                      style: ElevatedButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.14), foregroundColor: Colors.white),
+                      icon: const Icon(Icons.logout, size: 16),
+                      label: const Text('Logout', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
                   ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+
+          Expanded(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.all(isWide ? 24 : 14),
+                child: SafeArea(
+                  top: false,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      children: [
+                        if (_errorMsg.isNotEmpty)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: GmuColors.rose50,
+                              borderRadius: BorderRadius.circular(10),
+                              border: const Border(left: BorderSide(color: GmuColors.rose600, width: 4)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.error_outline, color: GmuColors.rose600),
+                                const SizedBox(width: 10),
+                                Expanded(child: Text(_errorMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.rose700))),
+                              ],
+                            ),
+                          ),
+
+                        if (_successMsg.isNotEmpty)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: GmuColors.emerald50,
+                              borderRadius: BorderRadius.circular(10),
+                              border: const Border(left: BorderSide(color: GmuColors.emerald600, width: 4)),
+                            ),
+                            child: Text(_successMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.emerald800)),
+                          ),
+
+                        if (_confirmedReceipt != null) _buildConfirmedCard(),
+                        if (_ticketData == null && _confirmedReceipt == null) _buildScanCard(),
+                        if (_ticketData != null && _confirmedReceipt == null) _buildVerifyAndDispenseCard(),
+
+                        const SizedBox(height: 22),
+                        _buildHistoryTable(),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -239,39 +326,42 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
     final c = _confirmedReceipt!;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: GmuColors.emerald600, width: 2)),
       child: Column(
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: 60,
+            height: 60,
             decoration: const BoxDecoration(color: GmuColors.emerald50, shape: BoxShape.circle),
-            child: const Icon(Icons.check, color: GmuColors.emerald600, size: 32),
+            child: const Icon(Icons.check, color: GmuColors.emerald600, size: 34),
           ),
           const SizedBox(height: 12),
-          const Text('Fuel Dispensing Completed', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, fontFamily: 'serif')),
+          const Text('Fuel Dispensing Completed', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'serif')),
           const Text('Transaction recorded in College Fleet audit log.', style: TextStyle(fontSize: 12, color: GmuColors.slate500)),
           const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: GmuColors.slate50, borderRadius: BorderRadius.circular(10), border: Border.all(color: GmuColors.slate200)),
-            child: Column(
-              children: [
-                _receiptRow('Ticket Number:', c['ticket_number']?.toString() ?? ''),
-                _receiptRow('Bus Identifier:', c['bus_number']?.toString() ?? ''),
-                _receiptRow('Diesel Supplied:', '${c['dispensed_litres']} Litres', highlight: GmuColors.emerald700),
-                _receiptRow('Dispense Time:', c['dispensed_at_ist']?.toString() ?? ''),
-                _receiptRow('Recorded Station:', c['station_name']?.toString() ?? ''),
-              ],
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: GmuColors.slate50, borderRadius: BorderRadius.circular(10), border: Border.all(color: GmuColors.slate200)),
+              child: Column(
+                children: [
+                  _receiptRow('Ticket Number:', c['ticket_number']?.toString() ?? ''),
+                  _receiptRow('Bus Identifier:', c['bus_number']?.toString() ?? ''),
+                  _receiptRow('Diesel Supplied:', '${c['dispensed_litres']} Litres', highlight: GmuColors.emerald700),
+                  _receiptRow('Dispense Time:', c['dispensed_at_ist']?.toString() ?? ''),
+                  _receiptRow('Recorded Station:', c['station_name']?.toString() ?? ''),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           ElevatedButton.icon(
             onPressed: _resetForNext,
             style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12)),
             icon: const Icon(Icons.qr_code_scanner, size: 18),
-            label: const Text('Verify Next Fuel Ticket', style: TextStyle(fontWeight: FontWeight.bold)),
+            label: const Text('Scan Next Fuel Ticket', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -299,48 +389,107 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             color: GmuColors.slate50,
-            child: Row(
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 10,
+              runSpacing: 8,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(6)),
-                  child: const Icon(Icons.qr_code_2, color: Colors.white, size: 16),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(6)),
+                      child: const Icon(Icons.qr_code_2, color: Colors.white, size: 16),
+                    ),
+                    const SizedBox(width: 10),
+                    const Text('STEP 1: SCAN APPROVED FUEL QR CODE', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                const Expanded(
-                  child: Text('STEP 1: VERIFY APPROVED FUEL QR TOKEN', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _scanningFile ? null : _scanPhotoFile,
+                      icon: const Icon(Icons.image_outlined, size: 16),
+                      label: Text(_scanningFile ? 'Scanning...' : 'Take Photo to Scan', style: const TextStyle(fontSize: 12)),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: _cameraActive ? _stopCamera : _startCamera,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _cameraActive ? GmuColors.rose600 : GmuColors.maroon,
+                        foregroundColor: _cameraActive ? Colors.white : GmuColors.gold,
+                      ),
+                      icon: Icon(_cameraActive ? Icons.videocam_off : Icons.camera_alt, size: 16),
+                      label: Text(_cameraActive ? 'Close Camera' : 'Open Camera Scanner', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
           const Divider(height: 1, color: GmuColors.slate200),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (_cameraActive && _scannerCtrl != null) ...[
+                  Center(
+                    child: Container(
+                      width: 420,
+                      height: 300,
+                      decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(12)),
+                      clipBehavior: Clip.antiAlias,
+                      child: MobileScanner(
+                        controller: _scannerCtrl,
+                        onDetect: (capture) {
+                          final raw = capture.barcodes.firstOrNull?.rawValue;
+                          if (raw != null && raw.trim().isNotEmpty) {
+                            _tokenCtrl.text = raw.trim();
+                            _verifyToken(raw.trim());
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 const Text('DRIVER TICKET QR TOKEN', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: GmuColors.slate700)),
                 const SizedBox(height: 8),
-                TextField(
-                  controller: _tokenCtrl,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                  onSubmitted: (_) => _verifyToken(),
-                  decoration: const InputDecoration(
-                    prefixIcon: Icon(Icons.search, size: 18, color: GmuColors.slate400),
-                    hintText: 'e.g. QTK-2026-a9f82bc3d4e5f67a...',
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _tokenCtrl,
+                        style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                        onSubmitted: (_) => _verifyToken(),
+                        decoration: const InputDecoration(
+                          prefixIcon: Icon(Icons.search, size: 18, color: GmuColors.slate400),
+                          hintText: 'e.g. QTK-2026-a9f82bc3d4e5f67a...',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      height: 46,
+                      child: ElevatedButton.icon(
+                        onPressed: _verifying ? null : () => _verifyToken(),
+                        style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white),
+                        icon: const Icon(Icons.verified_user, size: 17),
+                        label: Text(_verifying ? 'Verifying...' : 'Verify Ticket', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 46,
-                  child: ElevatedButton.icon(
-                    onPressed: _verifying ? null : () => _verifyToken(),
-                    style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white),
-                    icon: const Icon(Icons.verified_user, size: 17),
-                    label: Text(_verifying ? 'Verifying...' : 'Verify Ticket', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
-                  ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Tip: Point camera at the Driver\'s mobile screen, upload a QR photo, or paste the secure token directly.',
+                  style: TextStyle(fontSize: 11.5, color: GmuColors.slate500),
                 ),
               ],
             ),
@@ -359,19 +508,16 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             color: GmuColors.amber50,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Row(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.check_circle, color: GmuColors.emerald600, size: 20),
                     SizedBox(width: 8),
-                    Text('STEP 2: APPROVED TICKET VERIFIED', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: GmuColors.amber950)),
+                    Text('STEP 2: APPROVED TICKET VERIFIED', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: GmuColors.amber950)),
                   ],
                 ),
                 Container(
@@ -383,7 +529,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -402,9 +548,9 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                     );
                   },
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 18),
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(color: GmuColors.amber50, borderRadius: BorderRadius.circular(12), border: Border.all(color: GmuColors.amber200)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -425,18 +571,17 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                Wrap(
-                  alignment: WrapAlignment.end,
-                  spacing: 10,
-                  runSpacing: 8,
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    TextButton(onPressed: _resetForNext, child: const Text('Cancel')),
+                    TextButton(onPressed: _resetForNext, child: const Text('Cancel / Re-Scan')),
+                    const SizedBox(width: 10),
                     ElevatedButton.icon(
                       onPressed: _confirming ? null : _confirmDispense,
-                      style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13)),
+                      style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
                       icon: const Icon(Icons.check_circle_outline, size: 18),
-                      label: Text(_confirming ? 'Recording...' : 'Confirm Diesel Dispensed', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      label: Text(_confirming ? 'Recording...' : 'Step 4: Confirm Diesel Dispensed', style: const TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),
@@ -474,14 +619,12 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             color: GmuColors.slate50,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Expanded(
-                  child: Text('RECENT STATION DISPENSING HISTORY', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: GmuColors.slate700)),
-                ),
+                const Text('RECENT STATION DISPENSING HISTORY', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: GmuColors.slate700)),
                 TextButton.icon(
                   onPressed: _loadingHistory ? null : _fetchHistory,
                   icon: const Icon(Icons.refresh, size: 15),
@@ -493,7 +636,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
           const Divider(height: 1, color: GmuColors.slate200),
           if (_history.isEmpty)
             const Padding(
-              padding: EdgeInsets.all(24),
+              padding: EdgeInsets.all(28),
               child: Center(child: Text('No recent fueling records confirmed by this station account yet.', style: TextStyle(fontSize: 12, color: GmuColors.slate400))),
             )
           else

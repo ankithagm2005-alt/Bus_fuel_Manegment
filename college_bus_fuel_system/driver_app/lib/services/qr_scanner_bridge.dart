@@ -1,18 +1,22 @@
 import 'dart:typed_data';
+import 'package:image/image.dart' as img;
+import 'package:zxing2/qrcode.dart';
 
-/// Mobile placeholder for web-only Html5Qrcode camera bridge.
+/// Pure Dart QR image decoder using zxing2 + image (no JavaScript files).
 class QrScannerBridge {
-  static Future<void> startCamera({
-    required String elementId,
-    required void Function(String decoded) onSuccess,
-    required void Function(String error) onError,
-  }) async {
-    onError('Use the Driver Ticket QR Token field on Android.');
-  }
-
-  static Future<void> stopCamera() async {}
-
-  static Future<String> scanImageBytes(Uint8List bytes, String filename) async {
-    throw Exception('Photo QR decode is available in the Web portal; enter the QR token directly on Android.');
+  static String decodeQrBytes(Uint8List bytes) {
+    final decoded = img.decodeImage(bytes);
+    if (decoded == null) {
+      throw Exception('Unable to decode image file.');
+    }
+    final abgr = decoded
+        .convert(numChannels: 4)
+        .getBytes(order: img.ChannelOrder.abgr)
+        .buffer
+        .asInt32List();
+    final source = RGBLuminanceSource(decoded.width, decoded.height, abgr);
+    final bitmap = BinaryBitmap(GlobalHistogramBinarizer(source));
+    final result = QRCodeReader().decode(bitmap);
+    return result.text;
   }
 }
