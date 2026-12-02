@@ -147,6 +147,7 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
               _kv('Requested Litres', '${t['requested_litres']} L'),
               _kv('Odometer', '${t['odometer_reading']} km'),
               _kv('Reason', t['reason']?.toString() ?? '—'),
+              _kv('Fuel Station Scan', (t['is_scanned'] == true || t['scan_status'] == 'Scanned') ? 'Scanned' : 'Not Scanned'),
               _kv('Raised At', IstFormatter.formatDateTimeIST(t['created_at'])),
               if (t['dispense_status'] == 'DISPENSED') ...[
                 const Divider(),
@@ -307,6 +308,8 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                         ],
                         rows: filtered.map((t) {
                           final dispensed = t['dispense_status'] == 'DISPENSED';
+                          final isPending = t['status'] == 'PENDING';
+                          final isScanned = t['is_scanned'] == true || t['scan_status'] == 'Scanned' || dispensed;
                           return DataRow(
                             cells: [
                               DataCell(Text(t['ticket_number']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, color: GmuColors.maroon))),
@@ -326,15 +329,78 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                               DataCell(StatusBadge(status: t['status']?.toString() ?? 'PENDING', ticketMode: true)),
                               DataCell(Text(IstFormatter.formatDateTimeIST(t['created_at']), style: const TextStyle(fontSize: 11.5, color: GmuColors.slate600))),
                               DataCell(
-                                OutlinedButton.icon(
-                                  onPressed: () => _showTicketDetail(t),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                    minimumSize: const Size(0, 32),
-                                    side: const BorderSide(color: GmuColors.slate200),
-                                  ),
-                                  icon: const Icon(Icons.visibility_outlined, size: 15, color: GmuColors.slate700),
-                                  label: const Text('View', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    if (isPending) ...[
+                                      ElevatedButton.icon(
+                                        onPressed: () => _approve(t),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: GmuColors.emerald600,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          minimumSize: const Size(0, 32),
+                                        ),
+                                        icon: const Icon(Icons.check, size: 14),
+                                        label: const Text('Accept', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      ElevatedButton.icon(
+                                        onPressed: () => _reject(t),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: GmuColors.rose600,
+                                          foregroundColor: Colors.white,
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          minimumSize: const Size(0, 32),
+                                        ),
+                                        icon: const Icon(Icons.close, size: 14),
+                                        label: const Text('Reject', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                                      ),
+                                      const SizedBox(width: 6),
+                                    ],
+                                    Tooltip(
+                                      message: 'Updated automatically when Fuel Station scans QR code',
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        decoration: BoxDecoration(
+                                          color: isScanned ? GmuColors.emerald50 : GmuColors.slate100,
+                                          borderRadius: BorderRadius.circular(8),
+                                          border: Border.all(color: isScanned ? GmuColors.emerald200 : GmuColors.slate200),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              isScanned ? Icons.qr_code_2 : Icons.qr_code_2_outlined,
+                                              size: 14,
+                                              color: isScanned ? GmuColors.emerald700 : GmuColors.slate500,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              isScanned ? 'Scanned' : 'Not Scanned',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w700,
+                                                color: isScanned ? GmuColors.emerald700 : GmuColors.slate500,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    OutlinedButton.icon(
+                                      onPressed: () => _showTicketDetail(t),
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        minimumSize: const Size(0, 32),
+                                        side: const BorderSide(color: GmuColors.slate200),
+                                      ),
+                                      icon: const Icon(Icons.visibility_outlined, size: 15, color: GmuColors.slate700),
+                                      label: const Text('View', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],

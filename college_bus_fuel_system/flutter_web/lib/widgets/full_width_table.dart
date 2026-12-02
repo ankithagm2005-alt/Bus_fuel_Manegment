@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../theme/gmu_theme.dart';
 
@@ -59,21 +58,16 @@ class FullWidthTable extends StatelessWidget {
 
     final columnWidths = <int, TableColumnWidth>{
       for (int i = 0; i < cols.length; i++)
-        i: cols[i].numeric
-            ? const IntrinsicColumnWidth(flex: 0.35)
-            : const IntrinsicColumnWidth(flex: 1.0),
+        i: const IntrinsicColumnWidth(flex: 1.0),
     };
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final double minTableWidth = cols.length * 108.0;
-        final double targetWidth = math.max(constraints.maxWidth, minTableWidth);
-
         return SingleChildScrollView(
           primary: false,
           scrollDirection: Axis.horizontal,
-          child: SizedBox(
-            width: targetWidth,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: constraints.maxWidth),
             child: Table(
               columnWidths: columnWidths,
               defaultVerticalAlignment: TableCellVerticalAlignment.middle,

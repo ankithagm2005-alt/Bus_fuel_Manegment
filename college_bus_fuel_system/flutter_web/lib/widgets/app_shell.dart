@@ -77,8 +77,6 @@ class _AppShellState extends State<AppShell> {
         title: 'FUEL MANAGEMENT',
         items: [
           NavItemDef(route: '/tickets', label: 'Fuel Tickets', icon: Icons.confirmation_number_outlined),
-          NavItemDef(route: '/requests', label: 'Fuel Requests', icon: Icons.local_gas_station_outlined),
-          NavItemDef(route: '/drivers', label: 'Driver Bills', icon: Icons.people_outline),
         ],
       ),
       NavSectionDef(
@@ -89,9 +87,8 @@ class _AppShellState extends State<AppShell> {
         ],
       ),
       NavSectionDef(
-        title: 'ANALYTICS & COMPLIANCE',
+        title: 'COMPLIANCE & LOGS',
         items: [
-          NavItemDef(route: '/analytics', label: 'Analytics & Reports', icon: Icons.bar_chart_outlined),
           NavItemDef(route: '/audit', label: 'Audit Trail', icon: Icons.assignment_outlined),
         ],
       ),

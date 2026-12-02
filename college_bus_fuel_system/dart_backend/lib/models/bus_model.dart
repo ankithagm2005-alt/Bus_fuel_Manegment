@@ -1,3 +1,4 @@
+import '../constants/bus_routes.dart';
 import '../utils/date_utils.dart';
 
 class BusModel {
@@ -11,8 +12,7 @@ class BusModel {
   final String status;
   final int? assignedDriverId;
   final String? assignedDriverName;
-  final String? startingPoint;
-  final String? endingPoint;
+  final String? busRoute;
   final dynamic createdAt;
   final dynamic updatedAt;
 
@@ -27,8 +27,7 @@ class BusModel {
     required this.status,
     this.assignedDriverId,
     this.assignedDriverName,
-    this.startingPoint,
-    this.endingPoint,
+    this.busRoute,
     this.createdAt,
     this.updatedAt,
   });
@@ -45,8 +44,7 @@ class BusModel {
       status: m['status']?.toString() ?? 'ACTIVE',
       assignedDriverId: m['assigned_driver_id'] != null ? int.tryParse(m['assigned_driver_id'].toString()) : null,
       assignedDriverName: m['assigned_driver_name']?.toString(),
-      startingPoint: m['starting_point']?.toString(),
-      endingPoint: m['ending_point']?.toString(),
+      busRoute: BusRouteCatalog.normalizeRoute(m['bus_route']?.toString()) ?? m['bus_route']?.toString(),
       createdAt: m['created_at'],
       updatedAt: m['updated_at'],
     );
@@ -64,8 +62,8 @@ class BusModel {
       'status': status,
       'assigned_driver_id': assignedDriverId,
       'assigned_driver_name': assignedDriverName,
-      'starting_point': startingPoint,
-      'ending_point': endingPoint,
+      'bus_route': busRoute,
+      'bus_route_stops': BusRouteCatalog.stopsFor(busRoute),
       'created_at': IstDateUtils.formatIsoUtc(createdAt),
       'created_at_ist': IstDateUtils.formatIstDateTime(createdAt),
       'updated_at': IstDateUtils.formatIsoUtc(updatedAt),

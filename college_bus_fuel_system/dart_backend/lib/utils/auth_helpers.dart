@@ -92,8 +92,9 @@ class AuthHelpers {
     required String action,
     required String entityType,
     dynamic entityId,
+    String? moduleName,
+    String? busRoute,
     String? details,
-    String? ipAddress,
     Map<String, dynamic>? previousState,
     Map<String, dynamic>? newState,
   }) async {
@@ -108,19 +109,56 @@ class AuthHelpers {
         role = u?['role']?.toString() ?? 'SYSTEM';
       }
 
+      String resolvedModule = moduleName ??
+          switch (entityType.toUpperCase()) {
+            'BUS' => 'Fleet Management',
+            'FUEL_TICKET' || 'BUNK_SCANNED_BILL' => 'Fuel Tickets',
+            'USER' => action == 'USER_LOGIN' ? 'Authentication' : 'User Accounts',
+            'FUEL_RECORD' => 'Fuel Records',
+            _ => 'System',
+          };
+
+      String? resolvedRoute = busRoute?.trim().isNotEmpty == true ? busRoute!.trim() : null;
+      if (resolvedRoute == null && entityType.toUpperCase() == 'BUS' && entityId != null) {
+        final bid = int.tryParse(entityId.toString());
+        if (bid != null) {
+          final bRow = await DB.queryOne('SELECT bus_route FROM buses WHERE id = :id', {'id': bid});
+          resolvedRoute = bRow?['bus_route']?.toString();
+        }
+      } else if (resolvedRoute == null && entityType.toUpperCase() == 'FUEL_TICKET' && entityId != null) {
+        final tid = int.tryParse(entityId.toString());
+        if (tid != null) {
+          final tRow = await DB.queryOne(
+            'SELECT b.bus_route FROM fuel_tickets t LEFT JOIN buses b ON t.bus_id = b.id WHERE t.id = :id',
+            {'id': tid},
+          );
+          resolvedRoute = tRow?['bus_route']?.toString();
+        }
+      } else if (resolvedRoute == null && entityType.toUpperCase() == 'USER' && entityId != null) {
+        final uid = int.tryParse(entityId.toString());
+        if (uid != null) {
+          final uBus = await DB.queryOne(
+            'SELECT bus_route FROM buses WHERE assigned_driver_id = :did LIMIT 1',
+            {'did': uid},
+          );
+          resolvedRoute = uBus?['bus_route']?.toString();
+        }
+      }
+
       await DB.execute(
-        'INSERT INTO audit_logs (actor_id, actor_role, action, entity_type, entity_id, previous_state, new_state, details, ip_address, created_at) '
-        'VALUES (:actor_id, :actor_role, :action, :entity_type, :entity_id, :prev, :new, :details, :ip_address, :created_at)',
+        'INSERT INTO audit_logs (actor_id, actor_role, action, entity_type, entity_id, module_name, bus_route, previous_state, new_state, details, created_at) '
+        'VALUES (:actor_id, :actor_role, :action, :entity_type, :entity_id, :module_name, :bus_route, :prev, :new, :details, :created_at)',
         {
           'actor_id': userId,
           'actor_role': role,
           'action': action,
           'entity_type': entityType,
           'entity_id': entityId != null ? (int.tryParse(entityId.toString()) ?? 0) : 0,
+          'module_name': resolvedModule,
+          'bus_route': resolvedRoute,
           'prev': previousState != null ? jsonEncode(previousState) : null,
           'new': newState != null ? jsonEncode(newState) : null,
           'details': details ?? '',
-          'ip_address': ipAddress ?? '127.0.0.1',
           'created_at': nowStr,
         },
       );

@@ -3,6 +3,7 @@ import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
 import '../widgets/stat_card.dart';
+import 'analytics_reports_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -182,6 +183,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 24),
+        const Divider(color: GmuColors.slate200),
+        const SizedBox(height: 20),
+
+        // Full Analytics & Reports embedded directly on Main Dashboard
+        const AnalyticsReportsScreen(embedded: true),
       ],
     );
   }

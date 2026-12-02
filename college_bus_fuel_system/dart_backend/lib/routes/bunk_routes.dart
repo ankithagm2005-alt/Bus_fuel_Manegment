@@ -368,13 +368,22 @@ Router bunkRoutes() {
       'sa': nowStr,
     });
 
+    // Automatically mark the fuel ticket as Scanned in MySQL when Bunk scans QR
+    await DB.execute(
+      'UPDATE fuel_tickets SET is_scanned = 1, scanned_at = COALESCE(scanned_at, :sa) WHERE id = :tid',
+      {'sa': nowStr, 'tid': ticketId},
+    );
+
     if (insertRes.affectedRows == BigInt.one) {
       await AuthHelpers.logAuditAction(
         userId: attendant.id,
         userRole: attendant.role,
         action: 'BUNK_QR_SCANNED',
-        entityType: 'BUNK_SCANNED_BILL',
+        entityType: 'FUEL_TICKET',
         entityId: ticketId,
+        moduleName: 'Fuel Tickets',
+        previousState: {'scan_status': 'Not Scanned'},
+        newState: {'scan_status': 'Scanned', 'station': stationName},
         details: "Station '$stationName' scanned QR for Ticket $ticketNumber (Driver #$driverId $driverName, Bus #$busNumber).",
       );
     }
@@ -489,6 +498,8 @@ Router bunkRoutes() {
     final affected = await DB.execute(
       'UPDATE fuel_tickets '
       'SET dispense_status = "DISPENSED", '
+      '    is_scanned = 1, '
+      '    scanned_at = COALESCE(scanned_at, :now), '
       '    dispensed_litres = :litres, '
       '    bunk_user_id = :bunk_uid, '
       '    dispensed_at = :now, '

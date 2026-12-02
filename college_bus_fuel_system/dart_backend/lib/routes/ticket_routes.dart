@@ -12,14 +12,17 @@ import '../utils/response_utils.dart';
 const _ticketBaseQuery = '''
 SELECT t.*, 
        u.full_name as driver_name, u.username as driver_username,
-       b.bus_number, b.registration_number, b.fuel_tank_capacity,
+       b.bus_number, b.registration_number, b.fuel_tank_capacity, b.bus_route,
        r.full_name as reviewer_name,
-       bunk.full_name as bunk_name
+       bunk.full_name as bunk_name,
+       (t.is_scanned = 1 OR t.dispense_status = 'DISPENSED' OR sb.id IS NOT NULL) as effective_is_scanned,
+       COALESCE(t.scanned_at, sb.scanned_at, t.dispensed_at) as effective_scanned_at
 FROM fuel_tickets t
 LEFT JOIN users u ON t.driver_id = u.id
 LEFT JOIN buses b ON t.bus_id = b.id
 LEFT JOIN users r ON t.reviewed_by = r.id
 LEFT JOIN users bunk ON t.bunk_user_id = bunk.id
+LEFT JOIN bunk_scanned_bills sb ON sb.ticket_id = t.id
 ''';
 
 Router ticketRoutes() {
@@ -113,9 +116,14 @@ Router ticketRoutes() {
 
     await AuthHelpers.logAuditAction(
       userId: driver.id,
+      userRole: driver.role,
       action: 'FUEL_TICKET_RAISED',
       entityType: 'FUEL_TICKET',
       entityId: ticketModel.id,
+      moduleName: 'Fuel Tickets',
+      busRoute: ticketModel.busRoute,
+      previousState: null,
+      newState: {'ticket_number': ticketNum, 'status': 'PENDING', 'requested_litres': requestedLitres},
       details: 'Driver ${driver.fullName} raised fuel ticket $ticketNum for Bus #$busNumber (${requestedLitres}L $submittedFuelType).',
     );
 
@@ -278,9 +286,14 @@ Router ticketRoutes() {
 
     await AuthHelpers.logAuditAction(
       userId: user.id,
+      userRole: user.role,
       action: 'FUEL_TICKET_APPROVED',
       entityType: 'FUEL_TICKET',
       entityId: ticketId,
+      moduleName: 'Fuel Tickets',
+      busRoute: updatedTicket.busRoute,
+      previousState: {'status': ticket.status},
+      newState: {'status': 'APPROVED', 'qr_active': true},
       details: "Administrator ${user.fullName} approved fuel ticket ${ticket.ticketNumber} for ${ticket.requestedLitres}L (Bus #${ticket.busNumber}).",
     );
 
@@ -346,9 +359,14 @@ Router ticketRoutes() {
 
     await AuthHelpers.logAuditAction(
       userId: user.id,
+      userRole: user.role,
       action: 'FUEL_TICKET_REJECTED',
       entityType: 'FUEL_TICKET',
       entityId: ticketId,
+      moduleName: 'Fuel Tickets',
+      busRoute: updatedTicket.busRoute,
+      previousState: {'status': ticket.status},
+      newState: {'status': 'REJECTED', 'rejection_reason': rejectionReason},
       details: "Administrator ${user.fullName} rejected fuel ticket ${ticket.ticketNumber}. Reason: $rejectionReason",
     );
 

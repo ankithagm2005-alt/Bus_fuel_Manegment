@@ -10,8 +10,9 @@ import '../widgets/stat_card.dart';
 
 class AnalyticsReportsScreen extends StatefulWidget {
   final VoidCallback? onBack;
+  final bool embedded;
 
-  const AnalyticsReportsScreen({super.key, this.onBack});
+  const AnalyticsReportsScreen({super.key, this.onBack, this.embedded = false});
 
   @override
   State<AnalyticsReportsScreen> createState() => _AnalyticsReportsScreenState();
@@ -124,7 +125,7 @@ class _AnalyticsReportsScreenState extends State<AnalyticsReportsScreen> {
         PageHeader(
           title: 'Analytics & Fuel Reports',
           subtitle: 'Fuel consumption trends, institutional expenditure, and bus fleet performance',
-          onBack: widget.onBack,
+          onBack: widget.embedded ? null : widget.onBack,
           actions: [
             OutlinedButton.icon(onPressed: _loading ? null : _fetchAnalytics, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh', style: TextStyle(fontSize: 12))),
             ElevatedButton.icon(

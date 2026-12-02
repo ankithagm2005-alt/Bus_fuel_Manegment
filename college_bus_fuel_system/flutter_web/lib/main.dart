@@ -1,17 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'screens/admin_dashboard_screen.dart';
-import 'screens/analytics_reports_screen.dart';
 import 'screens/audit_logs_screen.dart';
 import 'screens/bunk_analytics_screen.dart';
 import 'screens/bunk_dashboard_screen.dart';
 import 'screens/bunk_scanned_bills_screen.dart';
-import 'screens/driver_bills_screen.dart';
 import 'screens/driver_dashboard_screen.dart';
 import 'screens/driver_qr_code_screen.dart';
 import 'screens/fleet_management_screen.dart';
-import 'screens/fuel_detail_review_screen.dart';
-import 'screens/fuel_requests_screen.dart';
 import 'screens/fuel_tickets_screen.dart';
 import 'screens/initial_setup_screen.dart';
 import 'screens/login_screen.dart';
@@ -55,7 +51,6 @@ class _RootRouterState extends State<_RootRouter> {
   final List<String> _history = ['/'];
   String _currentRoute = '/';
   bool _showInitialSetup = false;
-  int? _reviewRecordId;
   int? _lastAuthUserId;
 
   void _navigate(String route) {
@@ -70,7 +65,6 @@ class _RootRouterState extends State<_RootRouter> {
         _history.add(route);
       }
       _currentRoute = route;
-      if (!route.startsWith('/requests/')) _reviewRecordId = null;
     });
   }
 
@@ -81,11 +75,6 @@ class _RootRouterState extends State<_RootRouter> {
         _currentRoute = _history.last;
       } else {
         _currentRoute = '/';
-      }
-      if (_currentRoute.startsWith('/requests/')) {
-        _reviewRecordId = int.tryParse(_currentRoute.split('/').last);
-      } else {
-        _reviewRecordId = null;
       }
     });
   }
@@ -117,7 +106,6 @@ class _RootRouterState extends State<_RootRouter> {
         _history
           ..clear()
           ..add('/');
-        _reviewRecordId = null;
       }
       if (_showInitialSetup) {
         return InitialSetupScreen(
@@ -136,7 +124,6 @@ class _RootRouterState extends State<_RootRouter> {
       _history
         ..clear()
         ..add('/');
-      _reviewRecordId = null;
     }
 
     // Admin, Driver & Petrol Bunk share the GM University Maroon Sidebar/Header Shell
@@ -178,49 +165,23 @@ class _RootRouterState extends State<_RootRouter> {
           break;
       }
     } else {
-      if (_currentRoute.startsWith('/requests/') && _reviewRecordId != null) {
-        body = FuelDetailReviewScreen(
-          recordId: _reviewRecordId!,
-          onBack: _goBack,
-        );
-      } else {
-        switch (_currentRoute) {
-          case '/tickets':
-            body = FuelTicketsScreen(onBack: _goBack);
-            break;
-          case '/requests':
-            body = FuelRequestsScreen(
-              onBack: _goBack,
-              onReviewRecord: (id) {
-                setState(() {
-                  _reviewRecordId = id;
-                  final target = '/requests/$id';
-                  _history.add(target);
-                  _currentRoute = target;
-                });
-              },
-            );
-            break;
-          case '/drivers':
-            body = DriverBillsScreen(onBack: _goBack);
-            break;
-          case '/fleet':
-            body = FleetManagementScreen(onBack: _goBack);
-            break;
-          case '/users':
-            body = UserManagementScreen(onBack: _goBack);
-            break;
-          case '/analytics':
-            body = AnalyticsReportsScreen(onBack: _goBack);
-            break;
-          case '/audit':
-            body = AuditLogsScreen(onBack: _goBack);
-            break;
-          case '/':
-          default:
-            body = const AdminDashboardScreen();
-            break;
-        }
+      switch (_currentRoute) {
+        case '/tickets':
+          body = FuelTicketsScreen(onBack: _goBack);
+          break;
+        case '/fleet':
+          body = FleetManagementScreen(onBack: _goBack);
+          break;
+        case '/users':
+          body = UserManagementScreen(onBack: _goBack);
+          break;
+        case '/audit':
+          body = AuditLogsScreen(onBack: _goBack);
+          break;
+        case '/':
+        default:
+          body = const AdminDashboardScreen();
+          break;
       }
     }
 

@@ -69,12 +69,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: role,
-                          isExpanded: true,
                           decoration: const InputDecoration(labelText: 'Role Permission'),
                           items: const [
-                            DropdownMenuItem(value: 'DRIVER', child: Text('DRIVER', overflow: TextOverflow.ellipsis)),
-                            DropdownMenuItem(value: 'ADMIN', child: Text('ADMINISTRATOR', overflow: TextOverflow.ellipsis)),
-                            DropdownMenuItem(value: 'PETROL_BUNK', child: Text('PETROL BUNK', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'DRIVER', child: Text('DRIVER')),
+                            DropdownMenuItem(value: 'PETROL_BUNK', child: Text('PETROL BUNK')),
                           ],
                           onChanged: (v) => setLocal(() => role = v ?? 'DRIVER'),
                         ),
@@ -118,6 +116,107 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
         'password': pwCtrl.text,
       });
       _successMsg = 'User ${userCtrl.text.trim()} created successfully.';
+      await _fetchUsers();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _errorMsg = e.message);
+    }
+  }
+
+  Future<void> _openEditDialog(Map<String, dynamic> u) async {
+    final fullCtrl = TextEditingController(text: u['full_name']?.toString() ?? '');
+    final emailCtrl = TextEditingController(text: u['email']?.toString() ?? '');
+    final phoneCtrl = TextEditingController(text: u['phone_number']?.toString() ?? '');
+    final isAdmin = (u['role']?.toString() ?? '').toUpperCase() == 'ADMIN';
+    String role = isAdmin ? 'ADMIN' : ((u['role']?.toString() ?? 'DRIVER').toUpperCase() == 'PETROL_BUNK' ? 'PETROL_BUNK' : 'DRIVER');
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text('Edit Account: ${u['username']}', style: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.bold)),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: fullCtrl, decoration: const InputDecoration(labelText: 'Full Legal Name')),
+                  const SizedBox(height: 10),
+                  TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Email Address')),
+                  const SizedBox(height: 10),
+                  TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone Number')),
+                  if (!isAdmin) ...[
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      initialValue: role,
+                      decoration: const InputDecoration(labelText: 'Role Permission'),
+                      items: const [
+                        DropdownMenuItem(value: 'DRIVER', child: Text('DRIVER')),
+                        DropdownMenuItem(value: 'PETROL_BUNK', child: Text('PETROL BUNK')),
+                      ],
+                      onChanged: (v) => setLocal(() => role = v ?? 'DRIVER'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white),
+              child: const Text('Save Changes'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (ok != true) return;
+    setState(() {
+      _errorMsg = '';
+      _successMsg = '';
+    });
+    try {
+      final res = await ApiClient.put('/users/${u['id']}', {
+        'full_name': fullCtrl.text.trim(),
+        'email': emailCtrl.text.trim().toLowerCase(),
+        'phone_number': phoneCtrl.text.trim(),
+        if (!isAdmin) 'role': role,
+      });
+      _successMsg = res['message']?.toString() ?? 'Account updated.';
+      await _fetchUsers();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _errorMsg = e.message);
+    }
+  }
+
+  Future<void> _deleteUser(Map<String, dynamic> u) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete Account', style: TextStyle(fontFamily: 'serif', fontWeight: FontWeight.bold)),
+        content: Text('Delete user account ${u['username']} (${u['full_name']})? This action is logged in the Audit Trail.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: GmuColors.rose600, foregroundColor: Colors.white),
+            child: const Text('Delete Account'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    setState(() {
+      _errorMsg = '';
+      _successMsg = '';
+    });
+    try {
+      final res = await ApiClient.delete('/users/${u['id']}');
+      if (mounted) setState(() => _successMsg = res['message']?.toString() ?? 'Account deleted.');
       await _fetchUsers();
     } on ApiException catch (e) {
       if (mounted) setState(() => _errorMsg = e.message);
@@ -183,7 +282,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       children: [
         PageHeader(
           title: 'Personnel & Role Management',
-          subtitle: 'Safely provision Drivers, Petrol Bunk Operators, and Fleet Administrators',
+          subtitle: 'Safely provision Drivers and Petrol Bunk Operators',
           onBack: widget.onBack,
           actions: [
             OutlinedButton.icon(onPressed: _fetchUsers, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh', style: TextStyle(fontSize: 12))),
@@ -245,6 +344,17 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
                               OutlinedButton.icon(
+                                onPressed: () => _openEditDialog(u),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                                  minimumSize: const Size(0, 32),
+                                  side: const BorderSide(color: GmuColors.slate200),
+                                ),
+                                icon: const Icon(Icons.edit_outlined, size: 14, color: GmuColors.slate700),
+                                label: const Text('Edit', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
+                              ),
+                              const SizedBox(width: 6),
+                              OutlinedButton.icon(
                                 onPressed: () => _resetPassword(u),
                                 style: OutlinedButton.styleFrom(
                                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
@@ -265,6 +375,12 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                     foregroundColor: active ? GmuColors.rose700 : GmuColors.emerald700,
                                   ),
                                   child: Text(active ? 'Deactivate' : 'Activate', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                ),
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  tooltip: 'Delete Account',
+                                  onPressed: () => _deleteUser(u),
+                                  icon: const Icon(Icons.delete_outline, size: 17, color: GmuColors.rose600),
                                 ),
                               ],
                             ],

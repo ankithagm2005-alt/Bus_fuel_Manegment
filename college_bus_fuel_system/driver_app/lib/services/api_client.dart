@@ -121,6 +121,12 @@ class ApiClient {
     return _handleResponse(res);
   }
 
+  static Future<Map<String, dynamic>> delete(String path) async {
+    final uri = _buildUri(path);
+    final res = await http.delete(uri, headers: _headers()).timeout(const Duration(seconds: 20));
+    return _handleResponse(res);
+  }
+
   static Future<Map<String, dynamic>> uploadMultipart(
     String path, {
     required String fieldName,

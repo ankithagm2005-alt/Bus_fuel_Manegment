@@ -36,7 +36,7 @@ Router userRoutes() {
     return jsonResponse({'users': users});
   });
 
-  // POST /api/users
+  // POST /api/users (Create Driver or Petrol Bunk account)
   router.post('/', (Request request) async {
     final authErr = checkRole(request, ['ADMIN']);
     if (authErr != null) return authErr;
@@ -52,8 +52,8 @@ Router userRoutes() {
     final role = (data['role']?.toString() ?? 'DRIVER').trim().toUpperCase();
     final password = data['password']?.toString() ?? '';
 
-    if (!['ADMIN', 'DRIVER', 'PETROL_BUNK'].contains(role)) {
-      return errorResponse('Invalid role. Must be ADMIN, DRIVER, or PETROL_BUNK.');
+    if (!['DRIVER', 'PETROL_BUNK'].contains(role)) {
+      return errorResponse('Invalid role permission. Must be DRIVER or PETROL_BUNK.');
     }
     if (username.isEmpty || email.isEmpty || fullName.isEmpty || password.isEmpty) {
       return errorResponse('Username, email, full name, and initial password are required.');
@@ -97,16 +97,166 @@ Router userRoutes() {
 
     await AuthHelpers.logAuditAction(
       userId: admin.id,
+      userRole: admin.role,
       action: 'USER_CREATED',
       entityType: 'USER',
       entityId: userModel.id,
-      details: 'Created $role user: $username ($fullName)',
+      moduleName: 'User Accounts',
+      previousState: null,
+      newState: {
+        'username': username,
+        'full_name': fullName,
+        'role': role,
+        'is_active': true,
+      },
+      details: 'Created $role account: $username ($fullName)',
     );
 
     return jsonResponse({
       'message': 'User $username created successfully with role $role.',
       'user': userModel.toDict(),
     }, statusCode: 201);
+  });
+
+  // PUT /api/users/<id> (Update account details / role permission)
+  router.put('/<id|[0-9]+>', (Request request, String id) async {
+    final authErr = checkRole(request, ['ADMIN']);
+    if (authErr != null) return authErr;
+    final admin = getCurrentUser(request)!;
+
+    final targetId = int.tryParse(id) ?? 0;
+    final userRow = await DB.queryOne('SELECT * FROM users WHERE id = :id', {'id': targetId});
+    if (userRow == null) {
+      return errorResponse('User not found', statusCode: 404);
+    }
+    final oldUser = UserModel.fromMap(userRow);
+
+    final body = await request.readAsString();
+    final data = jsonDecode(body) as Map<String, dynamic>;
+
+    final fullName = (data['full_name']?.toString().trim() ?? oldUser.fullName);
+    final email = (data['email']?.toString().trim().toLowerCase() ?? oldUser.email);
+    final phone = (data['phone_number']?.toString().trim() ?? oldUser.phoneNumber ?? '');
+    final requestedRole = (data['role']?.toString().trim().toUpperCase() ?? oldUser.role);
+
+    if (fullName.isEmpty || email.isEmpty) {
+      return errorResponse('Full name and email are required.');
+    }
+
+    if (oldUser.role != 'ADMIN' && !['DRIVER', 'PETROL_BUNK'].contains(requestedRole)) {
+      return errorResponse('Invalid role permission. Must be DRIVER or PETROL_BUNK.');
+    }
+
+    final effectiveRole = oldUser.role == 'ADMIN' ? 'ADMIN' : requestedRole;
+
+    final existingEmail = await DB.queryOne(
+      'SELECT id FROM users WHERE email = :e AND id != :id',
+      {'e': email, 'id': targetId},
+    );
+    if (existingEmail != null) {
+      return errorResponse('Email address is already in use by another account.');
+    }
+
+    await DB.execute(
+      'UPDATE users SET full_name = :fn, email = :e, phone_number = :pn, role = :r, updated_at = NOW() WHERE id = :id',
+      {'fn': fullName, 'e': email, 'pn': phone, 'r': effectiveRole, 'id': targetId},
+    );
+
+    final updatedRow = await DB.queryOne('SELECT * FROM users WHERE id = :id', {'id': targetId});
+    final updatedUser = UserModel.fromMap(updatedRow!);
+    final roleChanged = oldUser.role != updatedUser.role;
+
+    await AuthHelpers.logAuditAction(
+      userId: admin.id,
+      userRole: admin.role,
+      action: roleChanged ? 'USER_ROLE_CHANGED' : 'USER_UPDATED',
+      entityType: 'USER',
+      entityId: targetId,
+      moduleName: 'User Accounts',
+      previousState: {
+        'full_name': oldUser.fullName,
+        'email': oldUser.email,
+        'role': oldUser.role,
+      },
+      newState: {
+        'full_name': updatedUser.fullName,
+        'email': updatedUser.email,
+        'role': updatedUser.role,
+      },
+      details: roleChanged
+          ? 'Changed role permission for ${updatedUser.username} from ${oldUser.role} to ${updatedUser.role}'
+          : 'Updated account details for ${updatedUser.username} ($fullName)',
+    );
+
+    return jsonResponse({
+      'message': 'Account ${updatedUser.username} updated successfully.',
+      'user': updatedUser.toDict(),
+    });
+  });
+
+  // DELETE /api/users/<id>
+  router.delete('/<id|[0-9]+>', (Request request, String id) async {
+    final authErr = checkRole(request, ['ADMIN']);
+    if (authErr != null) return authErr;
+    final admin = getCurrentUser(request)!;
+
+    final targetId = int.tryParse(id) ?? 0;
+    if (targetId == admin.id) {
+      return errorResponse('You cannot delete your own administrative account.', statusCode: 400);
+    }
+
+    final userRow = await DB.queryOne('SELECT * FROM users WHERE id = :id', {'id': targetId});
+    if (userRow == null) {
+      return errorResponse('User not found', statusCode: 404);
+    }
+    final oldUser = UserModel.fromMap(userRow);
+
+    final ticketRef = await DB.queryOne(
+      'SELECT COUNT(*) as cnt FROM fuel_tickets WHERE driver_id = :id OR bunk_user_id = :id OR reviewed_by = :id',
+      {'id': targetId},
+    );
+    final recRef = await DB.queryOne(
+      'SELECT COUNT(*) as cnt FROM fuel_records WHERE driver_id = :id OR reviewed_by = :id',
+      {'id': targetId},
+    );
+    final billRef = await DB.queryOne(
+      'SELECT COUNT(*) as cnt FROM bunk_scanned_bills WHERE driver_id = :id OR bunk_user_id = :id',
+      {'id': targetId},
+    );
+
+    final hasHistory = (int.tryParse(ticketRef?['cnt']?.toString() ?? '0') ?? 0) > 0 ||
+        (int.tryParse(recRef?['cnt']?.toString() ?? '0') ?? 0) > 0 ||
+        (int.tryParse(billRef?['cnt']?.toString() ?? '0') ?? 0) > 0;
+
+    if (hasHistory) {
+      return errorResponse(
+        'Cannot delete ${oldUser.username} because fuel tickets or scanned bills reference this account. Deactivate the account instead.',
+        statusCode: 409,
+      );
+    }
+
+    final uBus = await DB.queryOne('SELECT bus_route FROM buses WHERE assigned_driver_id = :id LIMIT 1', {'id': targetId});
+    await DB.execute('UPDATE buses SET assigned_driver_id = NULL WHERE assigned_driver_id = :id', {'id': targetId});
+    await DB.execute('DELETE FROM users WHERE id = :id', {'id': targetId});
+
+    await AuthHelpers.logAuditAction(
+      userId: admin.id,
+      userRole: admin.role,
+      action: 'USER_DELETED',
+      entityType: 'USER',
+      entityId: targetId,
+      moduleName: 'User Accounts',
+      busRoute: uBus?['bus_route']?.toString(),
+      previousState: {
+        'username': oldUser.username,
+        'full_name': oldUser.fullName,
+        'role': oldUser.role,
+      },
+      newState: null,
+      details: 'Deleted user account ${oldUser.username} (${oldUser.fullName}, ${oldUser.role})',
+    );
+
+    return jsonResponse({'message': 'Account ${oldUser.username} deleted successfully.'});
   });
 
   // PUT /api/users/<id>/status
@@ -124,6 +274,7 @@ Router userRoutes() {
     if (userRow == null) {
       return errorResponse('User not found', statusCode: 404);
     }
+    final oldUser = UserModel.fromMap(userRow);
 
     final body = await request.readAsString();
     Map<String, dynamic> data = {};
@@ -135,7 +286,7 @@ Router userRoutes() {
     if (data.containsKey('is_active')) {
       newStatus = data['is_active'] == true || data['is_active'] == 1;
     } else {
-      newStatus = !(userRow['is_active'] == 1 || userRow['is_active'] == true);
+      newStatus = !oldUser.isActive;
     }
 
     await DB.execute('UPDATE users SET is_active = :act, updated_at = NOW() WHERE id = :id', {'act': newStatus ? 1 : 0, 'id': targetId});
@@ -145,10 +296,14 @@ Router userRoutes() {
 
     await AuthHelpers.logAuditAction(
       userId: admin.id,
+      userRole: admin.role,
       action: 'USER_STATUS_UPDATED',
       entityType: 'USER',
       entityId: targetId,
-      details: 'Set user ${userModel.username} active status to ${userModel.isActive}',
+      moduleName: 'User Accounts',
+      previousState: {'is_active': oldUser.isActive},
+      newState: {'is_active': userModel.isActive},
+      details: 'Set user ${userModel.username} active status to ${userModel.isActive ? "Active" : "Inactive"}',
     );
 
     return jsonResponse({
@@ -182,9 +337,13 @@ Router userRoutes() {
 
     await AuthHelpers.logAuditAction(
       userId: admin.id,
+      userRole: admin.role,
       action: 'ADMIN_PASSWORD_RESET',
       entityType: 'USER',
       entityId: targetId,
+      moduleName: 'User Accounts',
+      previousState: {'password': '***'},
+      newState: {'password': 'Reset by Admin'},
       details: 'Admin ${admin.username} reset password for user ${userRow['username']}',
     );
 

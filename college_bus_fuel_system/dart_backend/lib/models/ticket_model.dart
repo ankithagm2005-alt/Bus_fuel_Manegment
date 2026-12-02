@@ -1,3 +1,4 @@
+import '../constants/bus_routes.dart';
 import '../utils/date_utils.dart';
 
 class TicketModel {
@@ -9,6 +10,7 @@ class TicketModel {
   final int busId;
   final String? busNumber;
   final String? busRegistration;
+  final String? busRoute;
   final double? fuelTankCapacity;
   final String fuelType;
   final double requestedLitres;
@@ -23,6 +25,8 @@ class TicketModel {
   final dynamic qrExpiresAt;
   final int? bunkUserId;
   final String? bunkName;
+  final bool isScanned;
+  final dynamic scannedAt;
   final double? dispensedLitres;
   final dynamic dispensedAt;
   final String dispenseStatus;
@@ -38,6 +42,7 @@ class TicketModel {
     required this.busId,
     this.busNumber,
     this.busRegistration,
+    this.busRoute,
     this.fuelTankCapacity,
     required this.fuelType,
     required this.requestedLitres,
@@ -52,6 +57,8 @@ class TicketModel {
     this.qrExpiresAt,
     this.bunkUserId,
     this.bunkName,
+    this.isScanned = false,
+    this.scannedAt,
     this.dispensedLitres,
     this.dispensedAt,
     this.dispenseStatus = 'NOT_DISPENSED',
@@ -60,6 +67,14 @@ class TicketModel {
   });
 
   factory TicketModel.fromMap(Map<String, dynamic> m) {
+    final dispSt = m['dispense_status']?.toString() ?? 'NOT_DISPENSED';
+    final scannedRaw = m['effective_is_scanned'] ?? m['is_scanned'];
+    final scannedBool = scannedRaw == 1 ||
+        scannedRaw == true ||
+        scannedRaw?.toString() == '1' ||
+        scannedRaw?.toString().toLowerCase() == 'true' ||
+        dispSt == 'DISPENSED';
+
     return TicketModel(
       id: int.parse(m['id'].toString()),
       ticketNumber: m['ticket_number']?.toString() ?? '',
@@ -69,6 +84,7 @@ class TicketModel {
       busId: int.parse(m['bus_id'].toString()),
       busNumber: m['bus_number']?.toString(),
       busRegistration: m['bus_registration']?.toString() ?? m['registration_number']?.toString(),
+      busRoute: BusRouteCatalog.normalizeRoute(m['bus_route']?.toString()) ?? m['bus_route']?.toString(),
       fuelTankCapacity: m['fuel_tank_capacity'] != null ? double.tryParse(m['fuel_tank_capacity'].toString()) : null,
       fuelType: m['fuel_type']?.toString() ?? 'DIESEL',
       requestedLitres: double.tryParse(m['requested_litres']?.toString() ?? '0.0') ?? 0.0,
@@ -83,9 +99,11 @@ class TicketModel {
       qrExpiresAt: m['qr_expires_at'],
       bunkUserId: m['bunk_user_id'] != null ? int.tryParse(m['bunk_user_id'].toString()) : null,
       bunkName: m['bunk_name']?.toString() ?? m['bunk_full_name']?.toString(),
+      isScanned: scannedBool,
+      scannedAt: m['effective_scanned_at'] ?? m['scanned_at'] ?? m['dispensed_at'],
       dispensedLitres: m['dispensed_litres'] != null ? double.tryParse(m['dispensed_litres'].toString()) : null,
       dispensedAt: m['dispensed_at'],
-      dispenseStatus: m['dispense_status']?.toString() ?? 'NOT_DISPENSED',
+      dispenseStatus: dispSt,
       createdAt: m['created_at'],
       updatedAt: m['updated_at'],
     );
@@ -101,6 +119,7 @@ class TicketModel {
       'bus_id': busId,
       'bus_number': busNumber,
       'bus_registration': busRegistration,
+      'bus_route': busRoute,
       'fuel_tank_capacity': fuelTankCapacity,
       'fuel_type': fuelType,
       'requested_litres': requestedLitres,
@@ -117,6 +136,10 @@ class TicketModel {
       'qr_expires_at_ist': IstDateUtils.formatIstDateTime(qrExpiresAt),
       'bunk_user_id': bunkUserId,
       'bunk_name': bunkName,
+      'is_scanned': isScanned,
+      'scan_status': isScanned ? 'Scanned' : 'Not Scanned',
+      'scanned_at': IstDateUtils.formatIsoUtc(scannedAt),
+      'scanned_at_ist': scannedAt != null ? IstDateUtils.formatIstDateTime(scannedAt) : null,
       'dispensed_litres': dispensedLitres,
       'dispensed_at': IstDateUtils.formatIsoUtc(dispensedAt),
       'dispensed_at_ist': IstDateUtils.formatIstDateTime(dispensedAt),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../constants/bus_routes.dart';
 import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
@@ -52,12 +53,11 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
     final modelCtrl = TextEditingController(text: bus?['model_name']?.toString() ?? '');
     final capCtrl = TextEditingController(text: (bus?['fuel_tank_capacity'] ?? 150).toString());
     final odoCtrl = TextEditingController(text: (bus?['current_odometer'] ?? 0).toString());
-    final startCtrl = TextEditingController(text: bus?['starting_point']?.toString() ?? '');
-    final endCtrl = TextEditingController(text: bus?['ending_point']?.toString() ?? '');
 
     String driverId = bus?['assigned_driver_id']?.toString() ?? '';
     String status = bus?['status']?.toString() ?? 'ACTIVE';
     String fuelType = bus?['fuel_type']?.toString() ?? 'DIESEL';
+    String? selectedRoute = BusRouteCatalog.normalizeRoute(bus?['bus_route']?.toString());
 
     final saved = await showDialog<bool>(
       context: context,
@@ -65,7 +65,7 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
         builder: (ctx, setLocal) => AlertDialog(
           title: Text(isEdit ? 'Edit Bus: ${bus['bus_number']}' : 'Register New College Bus', style: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.bold)),
           content: SizedBox(
-            width: 440,
+            width: 480,
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -119,13 +119,45 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(child: _input('Starting Point', startCtrl, 'Campus North Gate')),
-                      const SizedBox(width: 10),
-                      Expanded(child: _input('Ending Point', endCtrl, 'City Central Depot')),
-                    ],
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedRoute,
+                    isExpanded: true,
+                    itemHeight: null,
+                    decoration: const InputDecoration(
+                      labelText: 'Select Bus Route',
+                      hintText: 'Select Bus Route',
+                    ),
+                    selectedItemBuilder: (_) => BusRouteCatalog.items
+                        .map(
+                          (r) => Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              r.name,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    items: BusRouteCatalog.items.map((r) {
+                      return DropdownMenuItem<String>(
+                        value: r.name,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(r.name, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: GmuColors.maroon)),
+                              const SizedBox(height: 2),
+                              Text(r.stops, style: const TextStyle(fontSize: 11, color: GmuColors.slate600, height: 1.3)),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                    onChanged: (v) => setLocal(() => selectedRoute = v),
                   ),
                 ],
               ),
@@ -144,6 +176,11 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
     );
 
     if (saved != true) return;
+    if (selectedRoute == null || selectedRoute!.isEmpty) {
+      setState(() => _errorMsg = 'Please select a Bus Route from the dropdown.');
+      return;
+    }
+
     setState(() {
       _errorMsg = '';
       _successMsg = '';
@@ -159,8 +196,7 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
         'current_odometer': double.tryParse(odoCtrl.text.trim()) ?? 0.0,
         'assigned_driver_id': driverId.isEmpty ? null : int.tryParse(driverId),
         'status': status,
-        'starting_point': startCtrl.text.trim().isEmpty ? null : startCtrl.text.trim(),
-        'ending_point': endCtrl.text.trim().isEmpty ? null : endCtrl.text.trim(),
+        'bus_route': selectedRoute,
       };
       if (isEdit) {
         await ApiClient.put('/buses/${bus['id']}', payload);
@@ -169,6 +205,37 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
         await ApiClient.post('/buses', payload);
         _successMsg = 'Bus ${numCtrl.text.trim()} registered successfully.';
       }
+      await _fetchData();
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _errorMsg = e.message);
+    }
+  }
+
+  Future<void> _deleteBus(Map<String, dynamic> bus) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        title: const Text('Delete Bus', style: TextStyle(fontFamily: 'serif', fontWeight: FontWeight.bold)),
+        content: Text('Delete college bus ${bus['bus_number']} (${bus['registration_number']})? This action will be logged in the Audit Trail.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: ElevatedButton.styleFrom(backgroundColor: GmuColors.rose600, foregroundColor: Colors.white),
+            child: const Text('Delete Bus'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
+    setState(() {
+      _errorMsg = '';
+      _successMsg = '';
+    });
+    try {
+      final res = await ApiClient.delete('/buses/${bus['id']}');
+      if (mounted) setState(() => _successMsg = res['message']?.toString() ?? 'Bus deleted.');
       await _fetchData();
     } on ApiException catch (e) {
       if (mounted) setState(() => _errorMsg = e.message);
@@ -193,7 +260,7 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
       children: [
         PageHeader(
           title: 'College Bus Fleet Inventory',
-          subtitle: 'Configure buses, monitor fuel tank ratings, and manage permanent driver assignments',
+          subtitle: 'Configure buses, assign institutional routes, and manage driver assignments',
           onBack: widget.onBack,
           actions: [
             OutlinedButton.icon(onPressed: _fetchData, icon: const Icon(Icons.refresh, size: 16), label: const Text('Refresh', style: TextStyle(fontSize: 12))),
@@ -217,11 +284,13 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
               ? const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator(color: GmuColors.maroon)))
               : FullWidthTable(
                   child: DataTable(
+                    dataRowMinHeight: 56,
+                    dataRowMaxHeight: 84,
                     columns: const [
                       DataColumn(label: Text('BUS LABEL')),
                       DataColumn(label: Text('REGISTRATION #')),
                       DataColumn(label: Text('MODEL & FUEL')),
-                      DataColumn(label: Text('ROUTE')),
+                      DataColumn(label: Text('BUS ROUTE')),
                       DataColumn(label: Text('TANK'), numeric: true),
                       DataColumn(label: Text('ODOMETER'), numeric: true),
                       DataColumn(label: Text('ASSIGNED DRIVER')),
@@ -230,9 +299,8 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
                     ],
                     rows: _buses.map((b) {
                       final active = b['status'] == 'ACTIVE';
-                      final route = (b['starting_point'] != null || b['ending_point'] != null)
-                          ? '${b['starting_point'] ?? 'Start'} → ${b['ending_point'] ?? 'End'}'
-                          : 'Not set';
+                      final routeName = BusRouteCatalog.normalizeRoute(b['bus_route']?.toString());
+                      final routeStops = routeName != null ? BusRouteCatalog.stopsFor(routeName) : null;
                       return DataRow(
                         cells: [
                           DataCell(Text(b['bus_number']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -245,7 +313,27 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
                               Text(b['fuel_type']?.toString() ?? 'DIESEL', style: const TextStyle(fontSize: 10.5, color: GmuColors.slate500)),
                             ],
                           )),
-                          DataCell(Text(route, style: const TextStyle(fontSize: 12))),
+                          DataCell(
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 320),
+                              child: routeName == null
+                                  ? const Text('Not assigned', style: TextStyle(fontSize: 12, color: GmuColors.slate400))
+                                  : Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(routeName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GmuColors.maroon)),
+                                        if (routeStops != null)
+                                          Text(
+                                            routeStops,
+                                            overflow: TextOverflow.ellipsis,
+                                            maxLines: 2,
+                                            style: const TextStyle(fontSize: 10.5, color: GmuColors.slate500),
+                                          ),
+                                      ],
+                                    ),
+                            ),
+                          ),
                           DataCell(Text('${b['fuel_tank_capacity']} L')),
                           DataCell(Text('${IstFormatter.formatNumber(num.tryParse(b['current_odometer']?.toString() ?? '0'), decimals: 0)} km', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700))),
                           DataCell(Text(b['assigned_driver_name']?.toString() ?? 'Unassigned', style: TextStyle(fontWeight: FontWeight.w600, color: b['assigned_driver_name'] != null ? GmuColors.slate800 : GmuColors.slate400))),
@@ -259,10 +347,21 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
                             child: Text(b['status']?.toString() ?? '', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: active ? GmuColors.emerald700 : GmuColors.slate600)),
                           )),
                           DataCell(
-                            IconButton(
-                              tooltip: 'Edit Bus',
-                              onPressed: () => _openBusDialog(b),
-                              icon: const Icon(Icons.edit_outlined, size: 17, color: GmuColors.slate600),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Edit Bus',
+                                  onPressed: () => _openBusDialog(b),
+                                  icon: const Icon(Icons.edit_outlined, size: 17, color: GmuColors.slate600),
+                                ),
+                                IconButton(
+                                  tooltip: 'Delete Bus',
+                                  onPressed: () => _deleteBus(b),
+                                  icon: const Icon(Icons.delete_outline, size: 17, color: GmuColors.rose600),
+                                ),
+                              ],
                             ),
                           ),
                         ],
