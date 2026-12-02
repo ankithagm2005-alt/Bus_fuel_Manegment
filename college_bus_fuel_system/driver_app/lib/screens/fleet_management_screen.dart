@@ -82,10 +82,11 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
                   ),
                   DropdownButtonFormField<String>(
                     initialValue: driverId,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Assign Regular Driver'),
                     items: [
-                      const DropdownMenuItem(value: '', child: Text('No Driver Assigned')),
-                      ..._drivers.map((d) => DropdownMenuItem(value: d['id'].toString(), child: Text('${d['full_name']} (${d['username']})'))),
+                      const DropdownMenuItem(value: '', child: Text('No Driver Assigned', overflow: TextOverflow.ellipsis)),
+                      ..._drivers.map((d) => DropdownMenuItem(value: d['id'].toString(), child: Text('${d['full_name']} (${d['username']})', overflow: TextOverflow.ellipsis))),
                     ],
                     onChanged: (v) => setLocal(() => driverId = v ?? ''),
                   ),
@@ -95,11 +96,12 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: fuelType,
+                          isExpanded: true,
                           decoration: const InputDecoration(labelText: 'Fuel Type'),
                           items: const [
-                            DropdownMenuItem(value: 'DIESEL', child: Text('DIESEL')),
-                            DropdownMenuItem(value: 'CNG', child: Text('CNG')),
-                            DropdownMenuItem(value: 'PETROL', child: Text('PETROL')),
+                            DropdownMenuItem(value: 'DIESEL', child: Text('DIESEL', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'CNG', child: Text('CNG', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'PETROL', child: Text('PETROL', overflow: TextOverflow.ellipsis)),
                           ],
                           onChanged: (v) => setLocal(() => fuelType = v ?? 'DIESEL'),
                         ),
@@ -108,11 +110,12 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: status,
+                          isExpanded: true,
                           decoration: const InputDecoration(labelText: 'Status'),
                           items: const [
-                            DropdownMenuItem(value: 'ACTIVE', child: Text('ACTIVE')),
-                            DropdownMenuItem(value: 'MAINTENANCE', child: Text('MAINTENANCE')),
-                            DropdownMenuItem(value: 'INACTIVE', child: Text('INACTIVE')),
+                            DropdownMenuItem(value: 'ACTIVE', child: Text('ACTIVE', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'MAINTENANCE', child: Text('MAINTENANCE', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'INACTIVE', child: Text('INACTIVE', overflow: TextOverflow.ellipsis)),
                           ],
                           onChanged: (v) => setLocal(() => status = v ?? 'ACTIVE'),
                         ),

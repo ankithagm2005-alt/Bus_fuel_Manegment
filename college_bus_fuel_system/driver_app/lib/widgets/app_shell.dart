@@ -40,6 +40,32 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final ScrollController _scrollCtrl = ScrollController();
+
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentRoute != widget.currentRoute && _scrollCtrl.hasClients) {
+      _scrollCtrl.jumpTo(0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  void _scrollBy(double delta) {
+    if (!_scrollCtrl.hasClients) return;
+    final pos = _scrollCtrl.position;
+    final target = (pos.pixels + delta).clamp(0.0, pos.maxScrollExtent);
+    _scrollCtrl.animateTo(
+      target,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOut,
+    );
+  }
 
   List<NavSectionDef> _sectionsFor(bool isDriver) {
     if (isDriver) {
@@ -277,15 +303,57 @@ class _AppShellState extends State<AppShell> {
                     child: _buildSidebarContent(sections, auth, closeDrawer: false),
                   ),
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.all(isDesktop ? 24 : 14),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: widget.child,
+                  child: Stack(
+                    children: [
+                      Align(
+                        alignment: Alignment.topLeft,
+                        child: Scrollbar(
+                          controller: _scrollCtrl,
+                          interactive: true,
+                          child: SingleChildScrollView(
+                            controller: _scrollCtrl,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: EdgeInsets.fromLTRB(
+                              isDesktop ? 24 : 14,
+                              isDesktop ? 24 : 14,
+                              isDesktop ? 24 : 14,
+                              isDesktop ? 24 : 84,
+                            ),
+                            child: SafeArea(
+                              top: false,
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: widget.child,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
+                      if (!isDesktop)
+                        Positioned(
+                          right: 12,
+                          bottom: 16,
+                          child: SafeArea(
+                            top: false,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _scrollStepButton(
+                                  icon: Icons.keyboard_arrow_up,
+                                  tooltip: 'Scroll Up',
+                                  onTap: () => _scrollBy(-260),
+                                ),
+                                const SizedBox(height: 8),
+                                _scrollStepButton(
+                                  icon: Icons.keyboard_arrow_down,
+                                  tooltip: 'Scroll Down',
+                                  onTap: () => _scrollBy(260),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -363,6 +431,32 @@ class _AppShellState extends State<AppShell> {
     if (route == '/') return widget.currentRoute == '/';
     if (route == '/requests' && widget.currentRoute.startsWith('/requests/')) return true;
     return widget.currentRoute == route;
+  }
+
+  Widget _scrollStepButton({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: GmuColors.maroon.withValues(alpha: 0.92),
+        shape: CircleBorder(
+          side: BorderSide(color: GmuColors.goldMuted.withValues(alpha: 0.7)),
+        ),
+        elevation: 3,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Icon(icon, color: GmuColors.gold, size: 22),
+          ),
+        ),
+      ),
+    );
   }
 }
 

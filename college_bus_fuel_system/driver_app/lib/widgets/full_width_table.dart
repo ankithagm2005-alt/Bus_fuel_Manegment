@@ -40,6 +40,7 @@ class FullWidthTable extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
+              primary: false,
               scrollDirection: Axis.horizontal,
               child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: constraints.maxWidth),
@@ -70,6 +71,7 @@ class FullWidthTable extends StatelessWidget {
         final double targetWidth = math.max(constraints.maxWidth, minTableWidth);
 
         return SingleChildScrollView(
+          primary: false,
           scrollDirection: Axis.horizontal,
           child: SizedBox(
             width: targetWidth,

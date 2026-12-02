@@ -252,12 +252,17 @@ class _SubmitFuelBillScreenState extends State<SubmitFuelBillScreen> {
 
                   DropdownButtonFormField<String>(
                     initialValue: _selectedTicketId,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'Approved Fuel Ticket'),
                     items: _approvedTickets.map((t) {
                       final disp = t['dispense_status'] == 'DISPENSED' ? 'Dispensed ${t['dispensed_litres']}L' : 'Awaiting Bunk Scan';
                       return DropdownMenuItem(
                         value: t['id'].toString(),
-                        child: Text('${t['ticket_number']} • ${t['bus_number']} (${t['requested_litres']} L) [$disp]'),
+                        child: Text(
+                          '${t['ticket_number']} • ${t['bus_number']} (${t['requested_litres']} L) [$disp]',
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
+                        ),
                       );
                     }).toList(),
                     onChanged: (v) {

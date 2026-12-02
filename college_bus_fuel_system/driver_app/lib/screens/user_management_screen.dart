@@ -69,11 +69,12 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       Expanded(
                         child: DropdownButtonFormField<String>(
                           initialValue: role,
+                          isExpanded: true,
                           decoration: const InputDecoration(labelText: 'Role Permission'),
                           items: const [
-                            DropdownMenuItem(value: 'DRIVER', child: Text('DRIVER')),
-                            DropdownMenuItem(value: 'ADMIN', child: Text('ADMINISTRATOR')),
-                            DropdownMenuItem(value: 'PETROL_BUNK', child: Text('PETROL BUNK')),
+                            DropdownMenuItem(value: 'DRIVER', child: Text('DRIVER', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'ADMIN', child: Text('ADMINISTRATOR', overflow: TextOverflow.ellipsis)),
+                            DropdownMenuItem(value: 'PETROL_BUNK', child: Text('PETROL BUNK', overflow: TextOverflow.ellipsis)),
                           ],
                           onChanged: (v) => setLocal(() => role = v ?? 'DRIVER'),
                         ),
