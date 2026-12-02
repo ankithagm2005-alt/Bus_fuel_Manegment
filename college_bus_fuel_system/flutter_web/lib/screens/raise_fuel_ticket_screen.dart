@@ -11,9 +11,9 @@ import '../widgets/status_badge.dart';
 
 class RaiseFuelTicketScreen extends StatefulWidget {
   final VoidCallback? onBack;
-  final ValueChanged<int> onProceedToSubmitBill;
+  final VoidCallback? onGoMyQr;
 
-  const RaiseFuelTicketScreen({super.key, this.onBack, required this.onProceedToSubmitBill});
+  const RaiseFuelTicketScreen({super.key, this.onBack, this.onGoMyQr});
 
   @override
   State<RaiseFuelTicketScreen> createState() => _RaiseFuelTicketScreenState();
@@ -82,10 +82,6 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
     }
 
     final reason = _reasonCtrl.text.trim();
-    if (reason.isEmpty) {
-      setState(() => _errorMsg = 'Please provide a specific reason for requesting fuel.');
-      return;
-    }
 
     final odo = double.tryParse(_odoCtrl.text.trim());
     if (odo == null || odo < 0) {
@@ -160,7 +156,7 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
                     Text('Mandatory Authorization Protocol', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: GmuColors.blue950)),
                     SizedBox(height: 2),
                     Text(
-                      'Institutional policy requires all refuelling requests to be approved by the Administrator before visiting the petrol station. Once approved, present the QR code at the bunk and submit your pump bill.',
+                      'Institutional policy requires all refuelling requests to be approved by the Administrator before visiting the petrol station. Once approved, your QR code will appear in the My QR Code section for fuel station scanning.',
                       style: TextStyle(fontSize: 12, color: GmuColors.blue800),
                     ),
                   ],
@@ -250,8 +246,8 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
                       controller: _reasonCtrl,
                       maxLines: 3,
                       decoration: const InputDecoration(
-                        labelText: 'Reason / Trip Purpose',
-                        hintText: 'e.g. Daily morning & evening campus shuttle route refill',
+                        labelText: 'Reason / Trip Purpose (Optional)',
+                        hintText: 'Optional: e.g. Daily morning & evening campus shuttle route refill',
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -305,44 +301,38 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
                       DataColumn(label: Text('ACTION'), numeric: true),
                     ],
                     rows: _tickets.map((t) {
-                      final canBill = t['status'] == 'APPROVED';
+                      final isApproved = t['status'] == 'APPROVED';
+                      final hasQr = t['qr_token'] != null && t['qr_token'].toString().trim().isNotEmpty;
+                      final isDispensed = t['dispense_status'] == 'DISPENSED';
+                      final reasonText = (t['reason']?.toString().trim() ?? '');
                       return DataRow(
                         cells: [
                           DataCell(Text(t['ticket_number']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, color: GmuColors.maroon))),
                           DataCell(Text(t['bus_number']?.toString() ?? '')),
                           DataCell(Text('${t['requested_litres']} L', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700))),
-                          DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 280), child: Text(t['reason']?.toString() ?? '', overflow: TextOverflow.ellipsis, maxLines: 2))),
+                          DataCell(ConstrainedBox(constraints: const BoxConstraints(maxWidth: 280), child: Text(reasonText.isEmpty ? '—' : reasonText, overflow: TextOverflow.ellipsis, maxLines: 2))),
                           DataCell(StatusBadge(status: t['status']?.toString() ?? 'PENDING', ticketMode: true)),
                           DataCell(
-                            canBill
-                                ? Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      if (t['qr_token'] != null &&
-                                          t['qr_token'].toString().trim().isNotEmpty &&
-                                          t['dispense_status'] != 'DISPENSED') ...[
-                                        OutlinedButton.icon(
-                                          onPressed: () => QrTicketDialog.show(context, t),
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: GmuColors.maroon,
-                                            side: const BorderSide(color: GmuColors.maroon),
-                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                          ),
-                                          icon: const Icon(Icons.qr_code_2, size: 15),
-                                          label: const Text('QR Code', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                                        ),
-                                        const SizedBox(width: 8),
-                                      ],
-                                      ElevatedButton.icon(
-                                        onPressed: () => widget.onProceedToSubmitBill(int.parse(t['id'].toString())),
-                                        style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: GmuColors.gold),
-                                        icon: const Icon(Icons.arrow_forward, size: 14),
-                                        label: const Text('Submit Bill', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                                      ),
-                                    ],
+                            isApproved && hasQr && !isDispensed
+                                ? OutlinedButton.icon(
+                                    onPressed: () {
+                                      if (widget.onGoMyQr != null) {
+                                        widget.onGoMyQr!();
+                                      } else {
+                                        QrTicketDialog.show(context, t);
+                                      }
+                                    },
+                                    style: OutlinedButton.styleFrom(
+                                      foregroundColor: GmuColors.maroon,
+                                      side: const BorderSide(color: GmuColors.maroon),
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                    ),
+                                    icon: const Icon(Icons.qr_code_2, size: 15),
+                                    label: const Text('My QR Code', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
                                   )
-                                : const Text('—', style: TextStyle(color: GmuColors.slate400)),
+                                : isDispensed
+                                    ? const Text('Dispensed', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: GmuColors.emerald600))
+                                    : const Text('—', style: TextStyle(color: GmuColors.slate400)),
                           ),
                         ],
                       );

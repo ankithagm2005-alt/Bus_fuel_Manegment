@@ -73,11 +73,8 @@ Router ticketRoutes() {
       return errorResponse('Requested quantity (${requestedLitres}L) exceeds fuel tank capacity of Bus #$busNumber (${tankCapacity}L).', statusCode: 400);
     }
 
-    // 4. Reason validation
+    // 4. Reason (optional)
     final reason = data['reason']?.toString().trim() ?? '';
-    if (reason.isEmpty) {
-      return errorResponse('Please provide a reason for the fuel request (e.g. campus route, field trip).', statusCode: 400);
-    }
 
     // 5. Odometer reading validation
     final odometer = double.tryParse(data['odometer_reading']?.toString() ?? currentOdo.toString()) ?? currentOdo;

@@ -6,7 +6,7 @@ import 'screens/audit_logs_screen.dart';
 import 'screens/bunk_dashboard_screen.dart';
 import 'screens/driver_bills_screen.dart';
 import 'screens/driver_dashboard_screen.dart';
-import 'screens/driver_my_bills_screen.dart';
+import 'screens/driver_qr_code_screen.dart';
 import 'screens/fleet_management_screen.dart';
 import 'screens/fuel_detail_review_screen.dart';
 import 'screens/fuel_requests_screen.dart';
@@ -14,7 +14,6 @@ import 'screens/fuel_tickets_screen.dart';
 import 'screens/initial_setup_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/raise_fuel_ticket_screen.dart';
-import 'screens/submit_fuel_bill_screen.dart';
 import 'screens/user_management_screen.dart';
 import 'services/auth_provider.dart';
 import 'theme/gmu_theme.dart';
@@ -55,7 +54,6 @@ class _RootRouterState extends State<_RootRouter> {
   String _currentRoute = '/';
   bool _showInitialSetup = false;
   int? _reviewRecordId;
-  int? _submitTicketId;
   int? _lastAuthUserId;
 
   void _navigate(String route) {
@@ -71,7 +69,6 @@ class _RootRouterState extends State<_RootRouter> {
       }
       _currentRoute = route;
       if (!route.startsWith('/requests/')) _reviewRecordId = null;
-      if (route != '/submit-bill') _submitTicketId = null;
     });
   }
 
@@ -87,9 +84,6 @@ class _RootRouterState extends State<_RootRouter> {
         _reviewRecordId = int.tryParse(_currentRoute.split('/').last);
       } else {
         _reviewRecordId = null;
-      }
-      if (_currentRoute != '/submit-bill') {
-        _submitTicketId = null;
       }
     });
   }
@@ -122,7 +116,6 @@ class _RootRouterState extends State<_RootRouter> {
           ..clear()
           ..add('/');
         _reviewRecordId = null;
-        _submitTicketId = null;
       }
       if (_showInitialSetup) {
         return InitialSetupScreen(
@@ -142,7 +135,6 @@ class _RootRouterState extends State<_RootRouter> {
         ..clear()
         ..add('/');
       _reviewRecordId = null;
-      _submitTicketId = null;
     }
 
     // Petrol Bunk Operator gets dedicated full-screen portal (main dashboard, no back arrow)
@@ -157,32 +149,20 @@ class _RootRouterState extends State<_RootRouter> {
         case '/raise-ticket':
           body = RaiseFuelTicketScreen(
             onBack: _goBack,
-            onProceedToSubmitBill: (ticketId) {
-              setState(() {
-                _submitTicketId = ticketId;
-                if (_history.isEmpty || _history.last != '/submit-bill') {
-                  _history.add('/submit-bill');
-                }
-                _currentRoute = '/submit-bill';
-              });
-            },
+            onGoMyQr: () => _navigate('/my-qr'),
           );
           break;
-        case '/submit-bill':
-          body = SubmitFuelBillScreen(
+        case '/my-qr':
+          body = DriverQrCodeScreen(
             onBack: _goBack,
-            preselectedTicketId: _submitTicketId,
-            onSuccessNavigateToBills: () => _navigate('/my-bills'),
             onGoRaiseTicket: () => _navigate('/raise-ticket'),
           );
           break;
-        case '/my-bills':
-        case '/driver-bills':
-          body = DriverMyBillsScreen(onBack: _goBack);
-          break;
         case '/':
         default:
-          body = const DriverDashboardScreen();
+          body = DriverDashboardScreen(
+            onOpenMyQr: () => _navigate('/my-qr'),
+          );
           break;
       }
     } else {

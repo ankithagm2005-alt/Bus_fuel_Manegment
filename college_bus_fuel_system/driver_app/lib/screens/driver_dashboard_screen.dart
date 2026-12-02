@@ -8,7 +8,9 @@ import '../widgets/qr_ticket_dialog.dart';
 import '../widgets/stat_card.dart';
 
 class DriverDashboardScreen extends StatefulWidget {
-  const DriverDashboardScreen({super.key});
+  final VoidCallback? onOpenMyQr;
+
+  const DriverDashboardScreen({super.key, this.onOpenMyQr});
 
   @override
   State<DriverDashboardScreen> createState() => _DriverDashboardScreenState();
@@ -16,7 +18,7 @@ class DriverDashboardScreen extends StatefulWidget {
 
 class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
   Map<String, dynamic>? _assignedBus;
-  List<Map<String, dynamic>> _records = [];
+  List<Map<String, dynamic>> _tickets = [];
   Map<String, dynamic>? _ticketStatus;
   bool _loading = true;
 
@@ -31,13 +33,13 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
     try {
       final results = await Future.wait([
         ApiClient.get('/buses/my-assigned').catchError((_) => <String, dynamic>{'bus': null}),
-        ApiClient.get('/fuel/records').catchError((_) => <String, dynamic>{'records': []}),
+        ApiClient.get('/tickets').catchError((_) => <String, dynamic>{'tickets': []}),
         ApiClient.get('/tickets/driver-status').catchError((_) => <String, dynamic>{}),
       ]);
       if (mounted) {
         setState(() {
           _assignedBus = results[0]['bus'] as Map<String, dynamic>?;
-          _records = (results[1]['records'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+          _tickets = (results[1]['tickets'] as List?)?.cast<Map<String, dynamic>>() ?? [];
           _ticketStatus = results[2];
         });
       }
@@ -46,8 +48,12 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
     }
   }
 
-  void _openQrModal(Map<String, dynamic> ticket) {
-    QrTicketDialog.show(context, ticket);
+  void _openQrView(Map<String, dynamic> ticket) {
+    if (widget.onOpenMyQr != null) {
+      widget.onOpenMyQr!();
+    } else {
+      QrTicketDialog.show(context, ticket);
+    }
   }
 
   @override
@@ -59,15 +65,17 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
 
     final approvedTickets = (_ticketStatus?['approved_tickets'] as List?)?.cast<Map<String, dynamic>>() ?? [];
     final activeTicket = approvedTickets.firstWhere(
-      (t) => t['qr_token'] != null && t['dispense_status'] != 'DISPENSED',
-      orElse: () => approvedTickets.isNotEmpty ? approvedTickets.first : <String, dynamic>{},
+      (t) => t['qr_token'] != null && t['qr_token'].toString().trim().isNotEmpty && t['dispense_status'] != 'DISPENSED',
+      orElse: () => <String, dynamic>{},
     );
     final hasActiveTicket = activeTicket.isNotEmpty;
 
-    final totalLitres = _records.fold<double>(0, (s, r) => s + (double.tryParse(r['fuel_litres']?.toString() ?? '0') ?? 0));
-    final totalCost = _records.fold<double>(0, (s, r) => s + (double.tryParse(r['total_cost']?.toString() ?? '0') ?? 0));
-    final approvedCount = _records.where((r) => r['status'] == 'APPROVED').length;
-    final pendingCount = _records.where((r) => r['status'] == 'PENDING').length;
+    final totalTickets = _tickets.length;
+    final approvedCount = _tickets.where((t) => t['status'] == 'APPROVED' || t['status'] == 'BILL_SUBMITTED').length;
+    final pendingCount = _tickets.where((t) => t['status'] == 'PENDING').length;
+    final dispensedLitres = _tickets
+        .where((t) => t['dispense_status'] == 'DISPENSED')
+        .fold<double>(0, (s, t) => s + (double.tryParse((t['dispensed_litres'] ?? t['requested_litres'])?.toString() ?? '0') ?? 0));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,10 +169,10 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
                   children: [
                     if (activeTicket['qr_token'] != null && activeTicket['dispense_status'] != 'DISPENSED')
                       ElevatedButton.icon(
-                        onPressed: () => _openQrModal(activeTicket),
+                        onPressed: () => _openQrView(activeTicket),
                         style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: GmuColors.gold),
                         icon: const Icon(Icons.qr_code_2, size: 18),
-                        label: const Text('Show Petrol Bunk QR Code', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                        label: const Text('My QR Code', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
                       ),
                     const SizedBox(width: 8),
                     IconButton(
@@ -209,10 +217,10 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
               spacing: gap,
               runSpacing: gap,
               children: [
-                SizedBox(width: w, child: StatCard(title: 'Diesel Spend', value: IstFormatter.formatInr(totalCost, decimals: 2), subtitle: 'My total submitted fuel spend', icon: Icons.currency_rupee, color: 'blue')),
-                SizedBox(width: w, child: StatCard(title: 'Diesel Consumed', value: '${totalLitres.toStringAsFixed(1)} L', subtitle: 'Total volume filled', icon: Icons.local_gas_station, color: 'emerald')),
-                SizedBox(width: w, child: StatCard(title: 'Total Claims', value: '${_records.length} Bills', subtitle: 'All submitted fuel entries', icon: Icons.description_outlined, color: 'indigo')),
-                SizedBox(width: w, child: StatCard(title: 'Approved Claims', value: '$approvedCount Bills', subtitle: '$pendingCount pending review', icon: Icons.check_circle_outline, color: 'amber')),
+                SizedBox(width: w, child: StatCard(title: 'Total Tickets', value: '$totalTickets Tickets', subtitle: 'All fuel tickets raised', icon: Icons.confirmation_number_outlined, color: 'blue')),
+                SizedBox(width: w, child: StatCard(title: 'Approved Tickets', value: '$approvedCount Tickets', subtitle: '$pendingCount pending approval', icon: Icons.check_circle_outline, color: 'emerald')),
+                SizedBox(width: w, child: StatCard(title: 'Fuel Dispensed', value: '${dispensedLitres.toStringAsFixed(1)} L', subtitle: 'Confirmed by fuel station', icon: Icons.local_gas_station, color: 'indigo')),
+                SizedBox(width: w, child: StatCard(title: 'QR Code Pass', value: hasActiveTicket ? 'Active' : 'Not Active', subtitle: hasActiveTicket ? (activeTicket['ticket_number']?.toString() ?? 'Ready') : (pendingCount > 0 ? 'Waiting admin approval' : 'No approved ticket'), icon: Icons.qr_code_2, color: 'amber')),
               ],
             );
           },
