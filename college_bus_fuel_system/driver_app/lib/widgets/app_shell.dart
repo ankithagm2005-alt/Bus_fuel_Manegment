@@ -155,8 +155,8 @@ class _AppShellState extends State<AppShell> {
                     icon: const Icon(Icons.menu, color: GmuColors.gold),
                     tooltip: 'Toggle Navigation Drawer',
                   ),
-                Image.asset('assets/images/gmu_emblem.png', height: isDesktop ? 44 : 34),
-                const SizedBox(width: 12),
+                Image.asset('assets/images/gmu_emblem.png', height: isDesktop ? 44 : 32),
+                SizedBox(width: isDesktop ? 12 : 8),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -165,15 +165,19 @@ class _AppShellState extends State<AppShell> {
                       Row(
                         children: [
                           Flexible(
-                            child: Text(
-                              'GM UNIVERSITY',
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: GmuColors.gold,
-                                fontSize: isDesktop ? 18 : 14,
-                                fontWeight: FontWeight.w800,
-                                fontFamily: 'serif',
-                                letterSpacing: 1.0,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'GM UNIVERSITY',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: GmuColors.gold,
+                                  fontSize: isDesktop ? 18 : 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  fontFamily: 'serif',
+                                  letterSpacing: isDesktop ? 1.0 : 0.4,
+                                ),
                               ),
                             ),
                           ),
@@ -213,7 +217,7 @@ class _AppShellState extends State<AppShell> {
                 ),
                 if (user != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: EdgeInsets.symmetric(horizontal: isDesktop ? 10 : 7, vertical: 6),
                     decoration: BoxDecoration(
                       color: GmuColors.maroonDeep.withValues(alpha: 0.75),
                       borderRadius: BorderRadius.circular(8),
@@ -222,14 +226,14 @@ class _AppShellState extends State<AppShell> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.person_outline, size: 15, color: GmuColors.goldMuted),
-                        const SizedBox(width: 6),
+                        const Icon(Icons.person_outline, size: 14, color: GmuColors.goldMuted),
+                        const SizedBox(width: 5),
                         ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: isDesktop ? 150 : 90),
+                          constraints: BoxConstraints(maxWidth: isDesktop ? 150 : 62),
                           child: Text(
                             user.fullName.isNotEmpty ? user.fullName : user.username,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GmuColors.gold),
+                            style: TextStyle(fontSize: isDesktop ? 12 : 11, fontWeight: FontWeight.w600, color: GmuColors.gold),
                           ),
                         ),
                         const SizedBox(width: 6),
