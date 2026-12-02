@@ -200,6 +200,35 @@ class ApiClient {
     }
   }
 
+  static Future<String?> downloadBunkPdfReport({
+    required String period,
+    int offset = 0,
+    required String downloadFilename,
+  }) async {
+    final uri = _buildUri('/bunk/reports/pdf', {
+      'period': period,
+      'offset': offset.toString(),
+    });
+    final res = await http.get(uri, headers: _headers(json: false)).timeout(const Duration(seconds: 30));
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      final blob = web.Blob(
+        [res.bodyBytes.toJS].toJS,
+        web.BlobPropertyBag(type: 'application/pdf'),
+      );
+      final url = web.URL.createObjectURL(blob);
+      final anchor = web.document.createElement('a') as web.HTMLAnchorElement;
+      anchor.href = url;
+      anchor.download = downloadFilename;
+      web.document.body?.append(anchor);
+      anchor.click();
+      anchor.remove();
+      web.URL.revokeObjectURL(url);
+      return null;
+    } else {
+      throw ApiException(res.statusCode, 'Failed to download Fuel Station PDF report.');
+    }
+  }
+
   static Future<bool> testHealthUrl(String baseServerUrl) async {
     final clean = baseServerUrl.trim().replaceAll(RegExp(r'/+$'), '');
     final res = await http.get(Uri.parse('$clean/api/health')).timeout(const Duration(seconds: 5));

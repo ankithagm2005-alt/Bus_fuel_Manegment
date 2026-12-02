@@ -67,7 +67,7 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
-  List<NavSectionDef> _sectionsFor(bool isDriver) {
+  List<NavSectionDef> _sectionsFor({required bool isDriver, required bool isBunk}) {
     if (isDriver) {
       return const [
         NavSectionDef(
@@ -76,6 +76,18 @@ class _AppShellState extends State<AppShell> {
             NavItemDef(route: '/', label: 'Driver Dashboard', icon: Icons.dashboard_outlined),
             NavItemDef(route: '/raise-ticket', label: 'Raise Fuel Ticket', icon: Icons.confirmation_number_outlined),
             NavItemDef(route: '/my-qr', label: 'My QR Code', icon: Icons.qr_code_2),
+          ],
+        ),
+      ];
+    }
+    if (isBunk) {
+      return const [
+        NavSectionDef(
+          title: 'FUEL STATION OPERATIONS',
+          items: [
+            NavItemDef(route: '/', label: 'QR Scanner', icon: Icons.qr_code_scanner),
+            NavItemDef(route: '/bunk-bills', label: 'Driver Scanned Bills', icon: Icons.receipt_long_outlined),
+            NavItemDef(route: '/bunk-analytics', label: 'Analytics & Reports', icon: Icons.bar_chart_outlined),
           ],
         ),
       ];
@@ -117,8 +129,9 @@ class _AppShellState extends State<AppShell> {
     final auth = context.watch<AuthProvider>();
     final user = auth.user;
     final isDriver = auth.isDriver;
+    final isBunk = auth.isBunk;
     final isDesktop = MediaQuery.of(context).size.width >= 768;
-    final sections = _sectionsFor(isDriver);
+    final sections = _sectionsFor(isDriver: isDriver, isBunk: isBunk);
 
     return Scaffold(
       key: _scaffoldKey,
@@ -216,7 +229,9 @@ class _AppShellState extends State<AppShell> {
                                 border: Border.all(color: GmuColors.goldMuted.withValues(alpha: 0.35)),
                               ),
                               child: Text(
-                                isDriver ? 'DRIVER PORTAL' : 'FLEET PORTAL',
+                                isDriver
+                                    ? 'DRIVER PORTAL'
+                                    : (isBunk ? 'FUEL STATION PORTAL' : 'FLEET PORTAL'),
                                 style: const TextStyle(
                                   fontSize: 9,
                                   fontWeight: FontWeight.w800,

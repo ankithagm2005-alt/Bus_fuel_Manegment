@@ -6,18 +6,22 @@ import '../services/api_client.dart';
 import '../services/auth_provider.dart';
 import '../services/qr_scanner_bridge.dart';
 import '../theme/gmu_theme.dart';
+import '../utils/date_utils.dart';
 import '../widgets/full_width_table.dart';
+import '../widgets/page_header.dart';
 
 class BunkDashboardScreen extends StatefulWidget {
-  const BunkDashboardScreen({super.key});
+  final VoidCallback? onOpenScannedBills;
+
+  const BunkDashboardScreen({super.key, this.onOpenScannedBills});
 
   @override
   State<BunkDashboardScreen> createState() => _BunkDashboardScreenState();
 }
 
 class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
-  final _tokenCtrl = TextEditingController();
   final _dispensedCtrl = TextEditingController();
+  final _rateCtrl = TextEditingController();
   MobileScannerController? _scannerCtrl;
 
   bool _verifying = false;
@@ -25,7 +29,10 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
   bool _cameraActive = false;
   bool _scanningFile = false;
   bool _loadingHistory = false;
+  bool _scanHandled = false;
+  bool _torchOn = false;
 
+  String? _activeQrToken;
   Map<String, dynamic>? _ticketData;
   Map<String, dynamic>? _confirmedReceipt;
   List<Map<String, dynamic>> _history = [];
@@ -42,8 +49,8 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
   @override
   void dispose() {
     _scannerCtrl?.dispose();
-    _tokenCtrl.dispose();
     _dispensedCtrl.dispose();
+    _rateCtrl.dispose();
     super.dispose();
   }
 
@@ -62,23 +69,76 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
 
   Future<void> _startCamera() async {
     await _stopCamera();
-    setState(() {
-      _errorMsg = '';
-      _scannerCtrl = MobileScannerController(
+    try {
+      final ctrl = MobileScannerController(
+        detectionSpeed: DetectionSpeed.noDuplicates,
+        facing: CameraFacing.back,
         formats: const [BarcodeFormat.qrCode],
+        returnImage: false,
       );
-      _cameraActive = true;
-    });
+      if (!mounted) {
+        await ctrl.dispose();
+        return;
+      }
+      setState(() {
+        _errorMsg = '';
+        _scanHandled = false;
+        _torchOn = false;
+        _scannerCtrl = ctrl;
+        _cameraActive = true;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _cameraActive = false;
+          _scannerCtrl = null;
+          _errorMsg = 'Unable to initialize camera scanner ($e). Please check camera permissions or use "Scan QR Photo".';
+        });
+      }
+    }
   }
 
   Future<void> _stopCamera() async {
     final ctrl = _scannerCtrl;
     _scannerCtrl = null;
     if (ctrl != null) {
-      await ctrl.stop();
-      await ctrl.dispose();
+      try {
+        await ctrl.stop();
+      } catch (_) {}
+      try {
+        await ctrl.dispose();
+      } catch (_) {}
     }
-    if (mounted) setState(() => _cameraActive = false);
+    if (mounted) {
+      setState(() {
+        _cameraActive = false;
+        _torchOn = false;
+        _scanHandled = false;
+      });
+    }
+  }
+
+  Future<void> _toggleTorch() async {
+    final ctrl = _scannerCtrl;
+    if (ctrl == null) return;
+    try {
+      await ctrl.toggleTorch();
+      if (mounted) setState(() => _torchOn = !_torchOn);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Torch / flash is not supported on this camera.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _switchCamera() async {
+    final ctrl = _scannerCtrl;
+    if (ctrl == null) return;
+    try {
+      await ctrl.switchCamera();
+    } catch (_) {}
   }
 
   Future<void> _scanPhotoFile() async {
@@ -92,24 +152,30 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
     });
     try {
       final bytes = await file.readAsBytes();
-      final decoded = QrScannerBridge.decodeQrBytes(bytes);
-      if (decoded.trim().isNotEmpty && mounted) {
-        _tokenCtrl.text = decoded.trim();
-        await _verifyToken(decoded.trim());
+      final decoded = QrScannerBridge.decodeQrBytes(bytes).trim();
+      if (decoded.isEmpty) {
+        if (mounted) {
+          setState(() => _errorMsg = 'Selected photo does not contain a readable QR code.');
+        }
+        return;
       }
+      await _verifyToken(decoded);
     } catch (_) {
       if (mounted) {
-        setState(() => _errorMsg = 'Could not detect a clear QR code in the selected photo. Please enter the token manually.');
+        setState(() => _errorMsg = 'Could not detect a clear Fuel Ticket QR code in the selected photo. Please capture a clearer QR image or use the live camera scanner.');
       }
     } finally {
       if (mounted) setState(() => _scanningFile = false);
     }
   }
 
-  Future<void> _verifyToken([String? override]) async {
-    final token = (override ?? _tokenCtrl.text).trim();
+  Future<void> _verifyToken(String rawToken) async {
+    final token = rawToken.trim();
     if (token.isEmpty) {
-      setState(() => _errorMsg = 'Please enter or scan a valid QR token.');
+      setState(() {
+        _errorMsg = 'Scanned QR code is empty or invalid.';
+        _scanHandled = false;
+      });
       return;
     }
 
@@ -125,35 +191,72 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
       final res = await ApiClient.get('/bunk/verify-ticket/${Uri.encodeComponent(token)}');
       if (res['valid'] == true && res['ticket'] != null) {
         final t = res['ticket'] as Map<String, dynamic>;
+        final scannedBill = res['scanned_bill'] as Map<String, dynamic>?;
         await _stopCamera();
         if (mounted) {
           setState(() {
+            _activeQrToken = token;
             _ticketData = t;
             _dispensedCtrl.text = (t['approved_litres'] ?? '').toString();
+            _rateCtrl.text = (t['rate_per_litre'] ?? 90.0).toString();
+            final billNum = scannedBill?['bill_number']?.toString() ?? '';
+            _successMsg = billNum.isNotEmpty
+                ? 'QR Verified & Scanned Bill ($billNum) saved to MySQL.'
+                : 'QR Verified and saved to Driver Scanned Bills.';
           });
         }
       } else {
-        if (mounted) setState(() => _errorMsg = 'Invalid or unrecognized ticket QR code.');
+        if (mounted) {
+          setState(() {
+            _errorMsg = 'Invalid or unrecognized ticket QR code.';
+            _scanHandled = false;
+          });
+        }
       }
     } on ApiException catch (e) {
-      if (mounted) setState(() => _errorMsg = e.message);
+      if (mounted) {
+        setState(() {
+          _errorMsg = e.message;
+          _scanHandled = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorMsg = 'Unable to verify scanned QR code. Please check server connection.';
+          _scanHandled = false;
+        });
+      }
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
   }
 
+  double _computedAmount() {
+    final l = double.tryParse(_dispensedCtrl.text.trim()) ?? 0.0;
+    final r = double.tryParse(_rateCtrl.text.trim()) ?? 0.0;
+    return l * r;
+  }
+
   Future<void> _confirmDispense() async {
     final t = _ticketData;
-    if (t == null) return;
+    final token = _activeQrToken;
+    if (t == null || token == null || token.isEmpty) return;
 
     final litres = double.tryParse(_dispensedCtrl.text.trim());
+    final rate = double.tryParse(_rateCtrl.text.trim());
     final maxApproved = double.tryParse(t['approved_litres']?.toString() ?? '0') ?? 0;
+
     if (litres == null || litres <= 0) {
-      setState(() => _errorMsg = 'Please enter a valid diesel quantity in litres.');
+      setState(() => _errorMsg = 'Please enter a valid fuel quantity in litres.');
       return;
     }
     if (litres > maxApproved) {
       setState(() => _errorMsg = 'Dispensed quantity ($litres L) cannot exceed the approved ceiling of $maxApproved L.');
+      return;
+    }
+    if (rate == null || rate <= 0) {
+      setState(() => _errorMsg = 'Please enter a valid fuel rate per litre.');
       return;
     }
 
@@ -163,17 +266,21 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
     });
 
     try {
+      final totalAmount = double.parse((litres * rate).toStringAsFixed(2));
       final res = await ApiClient.post('/bunk/confirm-dispense', {
-        'qr_token': _tokenCtrl.text.trim(),
+        'qr_token': token,
         'dispensed_litres': litres,
+        'rate_per_litre': rate,
+        'fuel_amount': totalAmount,
       });
       if (mounted) {
         setState(() {
           _confirmedReceipt = res;
-          _successMsg = 'Diesel dispensing of $litres L for Ticket #${res['ticket_number']} recorded successfully!';
+          _successMsg = 'Fuel dispensing of $litres L (${IstFormatter.formatInr(totalAmount)}) for Ticket #${res['ticket_number']} saved to MySQL!';
           _ticketData = null;
-          _tokenCtrl.clear();
+          _activeQrToken = null;
           _dispensedCtrl.clear();
+          _rateCtrl.clear();
         });
       }
       await _fetchHistory();
@@ -188,137 +295,102 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
     setState(() {
       _ticketData = null;
       _confirmedReceipt = null;
-      _tokenCtrl.clear();
+      _activeQrToken = null;
       _dispensedCtrl.clear();
+      _rateCtrl.clear();
       _errorMsg = '';
       _successMsg = '';
+      _scanHandled = false;
     });
+  }
+
+  String _cameraErrorMessage(MobileScannerException error) {
+    switch (error.errorCode) {
+      case MobileScannerErrorCode.permissionDenied:
+        return 'Camera permission denied. Allow camera access in browser/device settings and retry, or use "Scan QR Photo".';
+      case MobileScannerErrorCode.unsupported:
+        return 'Live camera is unsupported or no camera device was found on this device. Use "Scan QR Photo" to scan a QR image.';
+      case MobileScannerErrorCode.controllerNotAttached:
+      case MobileScannerErrorCode.controllerDisposed:
+      case MobileScannerErrorCode.controllerInitializing:
+        return 'Initializing camera scanner... Please wait or tap Retry Camera.';
+      default:
+        return error.errorDetails?.message ?? 'Camera scanner unavailable (${error.errorCode.name}). Use "Scan QR Photo" instead.';
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final user = auth.user;
-    final isWide = MediaQuery.of(context).size.width >= 768;
+    final user = context.watch<AuthProvider>().user;
 
-    return Scaffold(
-      backgroundColor: GmuColors.slate100,
-      body: Column(
-        children: [
-          // Top Bunk Navbar
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PageHeader(
+          title: 'QR Scanner & Fuel Dispensing',
+          subtitle: 'Station: ${user?.fullName ?? user?.username ?? 'Authorized Fuel Station'} • Scan Driver QR Voucher',
+          leadingIcon: Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(10)),
+            child: const Icon(Icons.qr_code_scanner, color: GmuColors.goldMuted, size: 22),
+          ),
+          actions: [
+            if (widget.onOpenScannedBills != null)
+              OutlinedButton.icon(
+                onPressed: widget.onOpenScannedBills,
+                icon: const Icon(Icons.receipt_long_outlined, size: 16),
+                label: const Text('Driver Scanned Bills', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+
+        if (_errorMsg.isNotEmpty)
           Container(
-            color: GmuColors.maroon,
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: isWide ? 24 : 14, vertical: 12),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(7),
-                      decoration: BoxDecoration(color: const Color(0xFFFBBF24), borderRadius: BorderRadius.circular(8)),
-                      child: const Icon(Icons.local_gas_station, color: GmuColors.maroon, size: 22),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'PETROL BUNK OPERATOR PORTAL',
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: isWide ? 16 : 13.5),
-                          ),
-                          Text(
-                            'Station: ${user?.fullName ?? user?.username ?? 'Authorized Station'}',
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 12),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isWide) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(color: const Color(0xFF6B1823), borderRadius: BorderRadius.circular(6)),
-                        child: Text('User: ${user?.username ?? ''}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                    ElevatedButton.icon(
-                      onPressed: () async {
-                        await _stopCamera();
-                        await auth.logout();
-                      },
-                      style: ElevatedButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.14), foregroundColor: Colors.white),
-                      icon: const Icon(Icons.logout, size: 16),
-                      label: const Text('Logout', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ),
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: GmuColors.rose50,
+              borderRadius: BorderRadius.circular(10),
+              border: const Border(left: BorderSide(color: GmuColors.rose600, width: 4)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.error_outline, color: GmuColors.rose600),
+                const SizedBox(width: 10),
+                Expanded(child: Text(_errorMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.rose700))),
+              ],
             ),
           ),
 
-          Expanded(
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.all(isWide ? 24 : 14),
-                child: SafeArea(
-                  top: false,
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: Column(
-                      children: [
-                        if (_errorMsg.isNotEmpty)
-                          Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 16),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: GmuColors.rose50,
-                              borderRadius: BorderRadius.circular(10),
-                              border: const Border(left: BorderSide(color: GmuColors.rose600, width: 4)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.error_outline, color: GmuColors.rose600),
-                                const SizedBox(width: 10),
-                                Expanded(child: Text(_errorMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.rose700))),
-                              ],
-                            ),
-                          ),
-
-                        if (_successMsg.isNotEmpty)
-                          Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 16),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: GmuColors.emerald50,
-                              borderRadius: BorderRadius.circular(10),
-                              border: const Border(left: BorderSide(color: GmuColors.emerald600, width: 4)),
-                            ),
-                            child: Text(_successMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.emerald800)),
-                          ),
-
-                        if (_confirmedReceipt != null) _buildConfirmedCard(),
-                        if (_ticketData == null && _confirmedReceipt == null) _buildScanCard(),
-                        if (_ticketData != null && _confirmedReceipt == null) _buildVerifyAndDispenseCard(),
-
-                        const SizedBox(height: 22),
-                        _buildHistoryTable(),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+        if (_successMsg.isNotEmpty)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: GmuColors.emerald50,
+              borderRadius: BorderRadius.circular(10),
+              border: const Border(left: BorderSide(color: GmuColors.emerald600, width: 4)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.check_circle_outline, color: GmuColors.emerald600),
+                const SizedBox(width: 10),
+                Expanded(child: Text(_successMsg, style: const TextStyle(fontWeight: FontWeight.bold, color: GmuColors.emerald800))),
+              ],
             ),
           ),
-        ],
-      ),
+
+        if (_confirmedReceipt != null) _buildConfirmedCard(),
+        if (_ticketData == null && _confirmedReceipt == null) _buildScanCard(),
+        if (_ticketData != null && _confirmedReceipt == null) _buildVerifyAndDispenseCard(),
+
+        const SizedBox(height: 22),
+        _buildHistoryTable(),
+      ],
     );
   }
 
@@ -338,18 +410,22 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
           ),
           const SizedBox(height: 12),
           const Text('Fuel Dispensing Completed', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, fontFamily: 'serif')),
-          const Text('Transaction recorded in College Fleet audit log.', style: TextStyle(fontSize: 12, color: GmuColors.slate500)),
+          const Text('Scanned bill permanently saved in MySQL.', style: TextStyle(fontSize: 12, color: GmuColors.slate500)),
           const SizedBox(height: 16),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: const BoxConstraints(maxWidth: 460),
             child: Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(color: GmuColors.slate50, borderRadius: BorderRadius.circular(10), border: Border.all(color: GmuColors.slate200)),
               child: Column(
                 children: [
+                  _receiptRow('Bill Number:', c['bill_number']?.toString() ?? ''),
                   _receiptRow('Ticket Number:', c['ticket_number']?.toString() ?? ''),
+                  _receiptRow('Driver:', '${c['driver_name'] ?? ''} (#${c['driver_id'] ?? ''})'),
                   _receiptRow('Bus Identifier:', c['bus_number']?.toString() ?? ''),
-                  _receiptRow('Diesel Supplied:', '${c['dispensed_litres']} Litres', highlight: GmuColors.emerald700),
+                  _receiptRow('Fuel Type:', c['fuel_type']?.toString() ?? 'DIESEL'),
+                  _receiptRow('Fuel Supplied:', '${c['dispensed_litres']} Litres', highlight: GmuColors.emerald700),
+                  _receiptRow('Total Fuel Amount:', IstFormatter.formatInr(num.tryParse(c['fuel_amount']?.toString() ?? '0') ?? 0), highlight: GmuColors.maroon),
                   _receiptRow('Dispense Time:', c['dispensed_at_ist']?.toString() ?? ''),
                   _receiptRow('Recorded Station:', c['station_name']?.toString() ?? ''),
                 ],
@@ -357,11 +433,25 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
             ),
           ),
           const SizedBox(height: 18),
-          ElevatedButton.icon(
-            onPressed: _resetForNext,
-            style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12)),
-            icon: const Icon(Icons.qr_code_scanner, size: 18),
-            label: const Text('Scan Next Fuel Ticket', style: TextStyle(fontWeight: FontWeight.bold)),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            alignment: WrapAlignment.center,
+            children: [
+              ElevatedButton.icon(
+                onPressed: _resetForNext,
+                style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12)),
+                icon: const Icon(Icons.qr_code_scanner, size: 18),
+                label: const Text('Scan Next Fuel Ticket', style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              if (widget.onOpenScannedBills != null)
+                OutlinedButton.icon(
+                  onPressed: widget.onOpenScannedBills,
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12)),
+                  icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                  label: const Text('View Driver Scanned Bills', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+            ],
           ),
         ],
       ),
@@ -375,7 +465,13 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(k, style: const TextStyle(fontSize: 12, color: GmuColors.slate500)),
-          Text(v, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: highlight ?? GmuColors.slate900)),
+          Flexible(
+            child: Text(
+              v,
+              textAlign: TextAlign.right,
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: highlight ?? GmuColors.slate900),
+            ),
+          ),
         ],
       ),
     );
@@ -406,7 +502,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                       child: const Icon(Icons.qr_code_2, color: Colors.white, size: 16),
                     ),
                     const SizedBox(width: 10),
-                    const Text('STEP 1: SCAN APPROVED FUEL QR CODE', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                    const Text('STEP 1: SCAN APPROVED DRIVER FUEL QR CODE', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
                   ],
                 ),
                 Wrap(
@@ -414,12 +510,12 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                   runSpacing: 8,
                   children: [
                     OutlinedButton.icon(
-                      onPressed: _scanningFile ? null : _scanPhotoFile,
+                      onPressed: _scanningFile || _verifying ? null : _scanPhotoFile,
                       icon: const Icon(Icons.image_outlined, size: 16),
-                      label: Text(_scanningFile ? 'Scanning...' : 'Take Photo to Scan', style: const TextStyle(fontSize: 12)),
+                      label: Text(_scanningFile ? 'Decoding QR...' : 'Scan QR Photo', style: const TextStyle(fontSize: 12)),
                     ),
                     ElevatedButton.icon(
-                      onPressed: _cameraActive ? _stopCamera : _startCamera,
+                      onPressed: _verifying ? null : (_cameraActive ? _stopCamera : _startCamera),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: _cameraActive ? GmuColors.rose600 : GmuColors.maroon,
                         foregroundColor: _cameraActive ? Colors.white : GmuColors.gold,
@@ -435,64 +531,176 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
           const Divider(height: 1, color: GmuColors.slate200),
           Padding(
             padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_cameraActive && _scannerCtrl != null) ...[
-                  Center(
-                    child: Container(
-                      width: 420,
-                      height: 300,
-                      decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(12)),
-                      clipBehavior: Clip.antiAlias,
-                      child: MobileScanner(
-                        controller: _scannerCtrl,
-                        onDetect: (capture) {
-                          final raw = capture.barcodes.firstOrNull?.rawValue;
-                          if (raw != null && raw.trim().isNotEmpty) {
-                            _tokenCtrl.text = raw.trim();
-                            _verifyToken(raw.trim());
-                          }
-                        },
-                      ),
+            child: _cameraActive && _scannerCtrl != null
+                ? Center(
+                    child: Column(
+                      children: [
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          child: Container(
+                            width: double.infinity,
+                            height: 320,
+                            decoration: BoxDecoration(
+                              color: Colors.black,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: GmuColors.maroon, width: 2),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                MobileScanner(
+                                  controller: _scannerCtrl!,
+                                  errorBuilder: (context, error) {
+                                    return Container(
+                                      color: const Color(0xFF1E293B),
+                                      padding: const EdgeInsets.all(20),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          const Icon(Icons.videocam_off_rounded, color: GmuColors.gold, size: 40),
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            _cameraErrorMessage(error),
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(color: Colors.white, fontSize: 12.5, height: 1.4),
+                                          ),
+                                          const SizedBox(height: 14),
+                                          Wrap(
+                                            spacing: 8,
+                                            runSpacing: 8,
+                                            alignment: WrapAlignment.center,
+                                            children: [
+                                              ElevatedButton.icon(
+                                                onPressed: _startCamera,
+                                                style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: GmuColors.gold),
+                                                icon: const Icon(Icons.refresh, size: 15),
+                                                label: const Text('Retry Camera', style: TextStyle(fontSize: 12)),
+                                              ),
+                                              OutlinedButton.icon(
+                                                onPressed: _scanPhotoFile,
+                                                style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                                                icon: const Icon(Icons.image_outlined, size: 15),
+                                                label: const Text('Scan QR Photo', style: TextStyle(fontSize: 12)),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                  onDetect: (capture) {
+                                    if (_scanHandled || _verifying) return;
+                                    final raw = capture.barcodes.firstOrNull?.rawValue?.trim() ?? '';
+                                    if (raw.isNotEmpty) {
+                                      _scanHandled = true;
+                                      _verifyToken(raw);
+                                    }
+                                  },
+                                ),
+                                Positioned(
+                                  bottom: 10,
+                                  left: 12,
+                                  right: 12,
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                        decoration: BoxDecoration(
+                                          color: Colors.black54,
+                                          borderRadius: BorderRadius.circular(999),
+                                        ),
+                                        child: Text(
+                                          _verifying ? 'Verifying QR...' : 'Align Driver QR inside frame',
+                                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
+                                      Row(
+                                        children: [
+                                          IconButton.filled(
+                                            onPressed: _toggleTorch,
+                                            style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                                            icon: Icon(_torchOn ? Icons.flash_on : Icons.flash_off, color: GmuColors.gold, size: 18),
+                                            tooltip: 'Toggle Flash',
+                                          ),
+                                          const SizedBox(width: 6),
+                                          IconButton.filled(
+                                            onPressed: _switchCamera,
+                                            style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                                            icon: const Icon(Icons.cameraswitch, color: Colors.white, size: 18),
+                                            tooltip: 'Switch Camera',
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+                    decoration: BoxDecoration(
+                      color: GmuColors.slate50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: GmuColors.slate200),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 58,
+                          height: 58,
+                          decoration: BoxDecoration(
+                            color: GmuColors.maroon.withValues(alpha: 0.08),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.qr_code_scanner, size: 30, color: GmuColors.maroon),
+                        ),
+                        const SizedBox(height: 12),
+                        const Text(
+                          'Ready to Scan Driver QR Voucher',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: GmuColors.slate900),
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Click "Open Camera Scanner" to scan the Driver\'s approved QR code directly, or use "Scan QR Photo" to upload a QR image.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12.5, color: GmuColors.slate500),
+                        ),
+                        const SizedBox(height: 16),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            ElevatedButton.icon(
+                              onPressed: _verifying ? null : _startCamera,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: GmuColors.maroon,
+                                foregroundColor: GmuColors.gold,
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                              ),
+                              icon: const Icon(Icons.camera_alt, size: 17),
+                              label: const Text('Open Camera Scanner', style: TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: _scanningFile || _verifying ? null : _scanPhotoFile,
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                              ),
+                              icon: const Icon(Icons.image_outlined, size: 17),
+                              label: Text(_scanningFile ? 'Decoding...' : 'Scan QR Photo', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                ],
-                const Text('DRIVER TICKET QR TOKEN', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: GmuColors.slate700)),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _tokenCtrl,
-                        style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                        onSubmitted: (_) => _verifyToken(),
-                        decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search, size: 18, color: GmuColors.slate400),
-                          hintText: 'e.g. QTK-2026-a9f82bc3d4e5f67a...',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      height: 46,
-                      child: ElevatedButton.icon(
-                        onPressed: _verifying ? null : () => _verifyToken(),
-                        style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white),
-                        icon: const Icon(Icons.verified_user, size: 17),
-                        label: Text(_verifying ? 'Verifying...' : 'Verify Ticket', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Tip: Point camera at the Driver\'s mobile screen, upload a QR photo, or paste the secure token directly.',
-                  style: TextStyle(fontSize: 11.5, color: GmuColors.slate500),
-                ),
-              ],
-            ),
           ),
         ],
       ),
@@ -501,6 +709,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
 
   Widget _buildVerifyAndDispenseCard() {
     final t = _ticketData!;
+    final estAmount = _computedAmount();
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: GmuColors.slate300)),
       clipBehavior: Clip.antiAlias,
@@ -541,9 +750,9 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                       runSpacing: 12,
                       children: [
                         _infoTile(w, 'BUS NUMBER & REG', '${t['bus_number']}', sub: t['bus_registration']?.toString() ?? ''),
-                        _infoTile(w, 'ASSIGNED DRIVER', '${t['driver_name']}', sub: t['driver_phone']?.toString() ?? 'Phone on file'),
+                        _infoTile(w, 'ASSIGNED DRIVER', '${t['driver_name']} (ID #${t['driver_id']})', sub: t['driver_phone']?.toString() ?? 'Verified driver'),
                         _infoTile(w, 'APPROVED MAX FUEL', '${t['approved_litres']} Litres', sub: 'Fuel Type: ${t['fuel_type']}', highlight: GmuColors.emerald700),
-                        _infoTile(w, 'QR TOKEN VALIDITY', 'Expires 48h after approval', sub: t['qr_expires_at_ist']?.toString() ?? ''),
+                        _infoTile(w, 'QR TOKEN VALIDITY', 'Valid & Active', sub: t['qr_expires_at_ist']?.toString() ?? ''),
                       ],
                     );
                   },
@@ -555,18 +764,76 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('STEP 3: ENTER ACTUAL DIESEL SUPPLIED (LITRES)', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: GmuColors.maroon)),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _dispensedCtrl,
-                        keyboardType: TextInputType.number,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                        decoration: InputDecoration(
-                          hintText: 'Max ${t['approved_litres']}',
-                          suffixText: 'Litres',
-                        ),
+                      Text('STEP 3: CONFIRM ACTUAL ${t['fuel_type'] ?? 'FUEL'} SUPPLIED & AMOUNT', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: GmuColors.maroon)),
+                      const SizedBox(height: 10),
+                      LayoutBuilder(
+                        builder: (context, c) {
+                          final wide = c.maxWidth >= 560;
+                          final qtyField = TextField(
+                            controller: _dispensedCtrl,
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                            decoration: InputDecoration(
+                              labelText: 'Fuel Supplied (Litres)',
+                              hintText: 'Max ${t['approved_litres']}',
+                              suffixText: 'L',
+                            ),
+                          );
+                          final rateField = TextField(
+                            controller: _rateCtrl,
+                            keyboardType: TextInputType.number,
+                            onChanged: (_) => setState(() {}),
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                            decoration: const InputDecoration(
+                              labelText: 'Rate per Litre (₹)',
+                              suffixText: '₹/L',
+                            ),
+                          );
+                          final amtBox = Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: GmuColors.amber200),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('TOTAL FUEL AMOUNT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GmuColors.slate400)),
+                                const SizedBox(height: 2),
+                                Text(
+                                  IstFormatter.formatInr(estAmount, decimals: 2),
+                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: GmuColors.maroon),
+                                ),
+                              ],
+                            ),
+                          );
+
+                          if (wide) {
+                            return Row(
+                              children: [
+                                Expanded(child: qtyField),
+                                const SizedBox(width: 12),
+                                Expanded(child: rateField),
+                                const SizedBox(width: 12),
+                                Expanded(child: amtBox),
+                              ],
+                            );
+                          }
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              qtyField,
+                              const SizedBox(height: 10),
+                              rateField,
+                              const SizedBox(height: 10),
+                              amtBox,
+                            ],
+                          );
+                        },
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text('Approved ceiling: ${t['approved_litres']} L • Actual cannot exceed approved limit', style: const TextStyle(fontSize: 11.5, color: GmuColors.slate600)),
                     ],
                   ),
@@ -581,7 +848,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                       onPressed: _confirming ? null : _confirmDispense,
                       style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
                       icon: const Icon(Icons.check_circle_outline, size: 18),
-                      label: Text(_confirming ? 'Recording...' : 'Step 4: Confirm Diesel Dispensed', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      label: Text(_confirming ? 'Recording...' : 'Step 4: Confirm Fuel Dispensed', style: const TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),

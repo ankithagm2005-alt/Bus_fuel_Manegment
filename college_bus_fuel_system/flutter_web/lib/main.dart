@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import 'screens/admin_dashboard_screen.dart';
 import 'screens/analytics_reports_screen.dart';
 import 'screens/audit_logs_screen.dart';
+import 'screens/bunk_analytics_screen.dart';
 import 'screens/bunk_dashboard_screen.dart';
+import 'screens/bunk_scanned_bills_screen.dart';
 import 'screens/driver_bills_screen.dart';
 import 'screens/driver_dashboard_screen.dart';
 import 'screens/driver_qr_code_screen.dart';
@@ -137,14 +139,24 @@ class _RootRouterState extends State<_RootRouter> {
       _reviewRecordId = null;
     }
 
-    // Petrol Bunk Operator gets dedicated full-screen portal (main dashboard, no back arrow)
-    if (auth.isBunk) {
-      return const BunkDashboardScreen();
-    }
-
-    // Admin & Driver share the GM University Maroon Sidebar/Header Shell
+    // Admin, Driver & Petrol Bunk share the GM University Maroon Sidebar/Header Shell
     Widget body;
-    if (auth.isDriver) {
+    if (auth.isBunk) {
+      switch (_currentRoute) {
+        case '/bunk-bills':
+          body = BunkScannedBillsScreen(onBack: _goBack);
+          break;
+        case '/bunk-analytics':
+          body = BunkAnalyticsScreen(onBack: _goBack);
+          break;
+        case '/':
+        default:
+          body = BunkDashboardScreen(
+            onOpenScannedBills: () => _navigate('/bunk-bills'),
+          );
+          break;
+      }
+    } else if (auth.isDriver) {
       switch (_currentRoute) {
         case '/raise-ticket':
           body = RaiseFuelTicketScreen(
