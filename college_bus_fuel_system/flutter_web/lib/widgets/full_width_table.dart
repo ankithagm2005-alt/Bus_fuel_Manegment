@@ -81,10 +81,10 @@ class FullWidthTable extends StatelessWidget {
                     for (int i = 0; i < cols.length; i++)
                       Padding(
                         padding: EdgeInsets.only(
-                          left: i == 0 ? 18 : 10,
-                          right: i == cols.length - 1 ? 18 : 10,
-                          top: 13,
-                          bottom: 13,
+                          left: i == 0 ? 14 : 7,
+                          right: i == cols.length - 1 ? 14 : 7,
+                          top: 12,
+                          bottom: 12,
                         ),
                         child: Align(
                           alignment: cols[i].numeric
@@ -130,8 +130,8 @@ class FullWidthTable extends StatelessWidget {
     final content = Container(
       constraints: const BoxConstraints(minHeight: 54),
       padding: EdgeInsets.only(
-        left: isFirst ? 18 : 10,
-        right: isLast ? 18 : 10,
+        left: isFirst ? 14 : 7,
+        right: isLast ? 14 : 7,
         top: 10,
         bottom: 10,
       ),

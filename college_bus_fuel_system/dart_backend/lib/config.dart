@@ -48,7 +48,7 @@ class AppConfig {
     mysqlPort = int.tryParse(getVal('MYSQL_PORT', '3306')) ?? 3306;
     mysqlUser = getVal('MYSQL_USER', 'root');
     mysqlPassword = getVal('MYSQL_PASSWORD', '');
-    mysqlDatabase = getVal('MYSQL_DATABASE', 'college_bus_fuel_db');
+    mysqlDatabase = getVal('MYSQL_DATABASE', 'gmu_fuel_management');
 
     jwtSecretKey = getVal('JWT_SECRET_KEY', 'jwt-college-fuel-auth-token-super-secure-key-2026');
     port = int.tryParse(getVal('PORT', '5000')) ?? 5000;

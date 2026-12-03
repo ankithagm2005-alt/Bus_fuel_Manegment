@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../services/api_client.dart';
@@ -27,7 +26,6 @@ class _DriverQrCodeScreenState extends State<DriverQrCodeScreen> {
   bool _loading = true;
   String _error = '';
   int _selectedIndex = 0;
-  bool _copied = false;
 
   @override
   void initState() {
@@ -46,7 +44,6 @@ class _DriverQrCodeScreenState extends State<DriverQrCodeScreen> {
         setState(() {
           _tickets = (res['tickets'] as List?)?.cast<Map<String, dynamic>>() ?? [];
           _selectedIndex = 0;
-          _copied = false;
         });
       }
     } on ApiException catch (e) {
@@ -145,7 +142,6 @@ class _DriverQrCodeScreenState extends State<DriverQrCodeScreen> {
                         selected: isSelected,
                         onSelected: (_) => setState(() {
                           _selectedIndex = i;
-                          _copied = false;
                         }),
                         selectedColor: GmuColors.maroon,
                         label: Text(
@@ -377,37 +373,6 @@ class _DriverQrCodeScreenState extends State<DriverQrCodeScreen> {
                                 ),
                               ),
                             ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: GmuColors.slate50,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: GmuColors.slate200),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: SelectableText(
-                              qrToken,
-                              style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: GmuColors.slate700),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: qrToken));
-                              setState(() => _copied = true);
-                            },
-                            icon: Icon(_copied ? Icons.check : Icons.copy, size: 14, color: _copied ? GmuColors.emerald600 : GmuColors.slate600),
-                            label: Text(
-                              _copied ? 'Copied!' : 'Copy Token',
-                              style: TextStyle(fontSize: 11.5, color: _copied ? GmuColors.emerald600 : GmuColors.slate700),
-                            ),
                           ),
                         ],
                       ),

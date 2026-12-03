@@ -645,58 +645,6 @@ class PdfReportService {
             pw.SizedBox(height: 12),
           ];
 
-          if (fuelTypeStats.isNotEmpty) {
-            widgets.addAll([
-              pw.Text(
-                'Fuel Type-wise Statistics',
-                style: pw.TextStyle(fontSize: 9.5, fontWeight: pw.FontWeight.bold, color: slateText),
-              ),
-              pw.SizedBox(height: 5),
-              pw.TableHelper.fromTextArray(
-                headers: ['Fuel Type', 'Tickets Scanned', 'Total Quantity (L)', 'Total Amount (Rs.)', 'Volume Share'],
-                data: fuelTypeStats.map((ft) {
-                  return [
-                    ft['fuel_type']?.toString() ?? 'DIESEL',
-                    '${ft['tickets_count'] ?? 0}',
-                    '${_fmtNum((ft['total_quantity'] as num?) ?? 0, decimals: 2)} L',
-                    'Rs. ${_fmtNum((ft['total_amount'] as num?) ?? 0)}',
-                    '${((ft['share_percent'] as num?) ?? 0).toStringAsFixed(1)}%',
-                  ];
-                }).toList(),
-                columnWidths: {
-                  0: const pw.FlexColumnWidth(1.2),
-                  1: const pw.FlexColumnWidth(1.0),
-                  2: const pw.FlexColumnWidth(1.2),
-                  3: const pw.FlexColumnWidth(1.4),
-                  4: const pw.FlexColumnWidth(1.0),
-                },
-                border: pw.TableBorder.all(color: borderGrey, width: 0.5),
-                headerStyle: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
-                headerDecoration: pw.BoxDecoration(color: maroon),
-                headerHeight: 20,
-                cellHeight: 18,
-                cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                cellStyle: pw.TextStyle(fontSize: 7.5, color: slateText),
-                oddRowDecoration: pw.BoxDecoration(color: rowAlt),
-                headerAlignments: {
-                  0: pw.Alignment.centerLeft,
-                  1: pw.Alignment.centerRight,
-                  2: pw.Alignment.centerRight,
-                  3: pw.Alignment.centerRight,
-                  4: pw.Alignment.centerRight,
-                },
-                cellAlignments: {
-                  0: pw.Alignment.centerLeft,
-                  1: pw.Alignment.centerRight,
-                  2: pw.Alignment.centerRight,
-                  3: pw.Alignment.centerRight,
-                  4: pw.Alignment.centerRight,
-                },
-              ),
-              pw.SizedBox(height: 12),
-            ]);
-          }
-
           widgets.addAll([
             pw.Text(
               'Scanned Bills Log ($periodLabel)',

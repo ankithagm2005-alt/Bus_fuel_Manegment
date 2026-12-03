@@ -42,7 +42,7 @@ MYSQL_HOST=127.0.0.1
 MYSQL_PORT=3306
 MYSQL_USER=root
 MYSQL_PASSWORD=your_mysql_password
-MYSQL_DATABASE=college_bus_fuel_db
+MYSQL_DATABASE=gmu_fuel_management
 
 # Vice Chancellor Approval Policy (true: VC can approve; false: VC is read-only auditor)
 VC_CAN_APPROVE=false

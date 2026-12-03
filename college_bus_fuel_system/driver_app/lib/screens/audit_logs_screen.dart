@@ -104,14 +104,12 @@ class _AuditLogsScreenState extends State<AuditLogsScreen> {
                           DataColumn(label: Text('MODULE')),
                           DataColumn(label: Text('ACTIVITY DESCRIPTION')),
                           DataColumn(label: Text('PREVIOUS VALUE')),
-                          DataColumn(label: Text('NEW VALUE')),
                           DataColumn(label: Text('BUS ROUTE')),
                         ],
                         rows: _logs.map((log) {
                           final routeName = BusRouteCatalog.normalizeRoute(log['bus_route']?.toString()) ?? log['bus_route']?.toString();
                           final routeStops = routeName != null ? BusRouteCatalog.stopsFor(routeName) : null;
                           final prevText = _formatStateValue(log['previous_state']);
-                          final newText = _formatStateValue(log['new_state']);
                           return DataRow(
                             cells: [
                               DataCell(Text('#${log['id'] ?? ''}', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, color: GmuColors.slate600))),
@@ -124,16 +122,12 @@ class _AuditLogsScreenState extends State<AuditLogsScreen> {
                               )),
                               DataCell(Text(log['module_name']?.toString() ?? log['entity_type']?.toString() ?? 'System', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12, color: GmuColors.maroon))),
                               DataCell(ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 280),
+                                constraints: const BoxConstraints(maxWidth: 320),
                                 child: Text(log['details']?.toString() ?? '—', overflow: TextOverflow.ellipsis, maxLines: 2, style: const TextStyle(fontSize: 12)),
                               )),
                               DataCell(ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 190),
+                                constraints: const BoxConstraints(maxWidth: 220),
                                 child: Text(prevText, overflow: TextOverflow.ellipsis, maxLines: 2, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: GmuColors.slate500)),
-                              )),
-                              DataCell(ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 190),
-                                child: Text(newText, overflow: TextOverflow.ellipsis, maxLines: 2, style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: GmuColors.emerald700)),
                               )),
                               DataCell(
                                 ConstrainedBox(

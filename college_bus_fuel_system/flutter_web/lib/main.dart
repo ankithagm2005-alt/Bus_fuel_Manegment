@@ -7,6 +7,7 @@ import 'screens/bunk_dashboard_screen.dart';
 import 'screens/bunk_scanned_bills_screen.dart';
 import 'screens/driver_dashboard_screen.dart';
 import 'screens/driver_qr_code_screen.dart';
+import 'screens/driver_ticket_history_screen.dart';
 import 'screens/fleet_management_screen.dart';
 import 'screens/fuel_tickets_screen.dart';
 import 'screens/initial_setup_screen.dart';
@@ -148,7 +149,11 @@ class _RootRouterState extends State<_RootRouter> {
         case '/raise-ticket':
           body = RaiseFuelTicketScreen(
             onBack: _goBack,
-            onGoMyQr: () => _navigate('/my-qr'),
+          );
+          break;
+        case '/ticket-history':
+          body = DriverTicketHistoryScreen(
+            onBack: _goBack,
           );
           break;
         case '/my-qr':
@@ -159,9 +164,7 @@ class _RootRouterState extends State<_RootRouter> {
           break;
         case '/':
         default:
-          body = DriverDashboardScreen(
-            onOpenMyQr: () => _navigate('/my-qr'),
-          );
+          body = const DriverDashboardScreen();
           break;
       }
     } else {

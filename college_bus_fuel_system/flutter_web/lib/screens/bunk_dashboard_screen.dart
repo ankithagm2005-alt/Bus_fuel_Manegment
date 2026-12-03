@@ -335,14 +335,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
             decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(10)),
             child: const Icon(Icons.qr_code_scanner, color: GmuColors.goldMuted, size: 22),
           ),
-          actions: [
-            if (widget.onOpenScannedBills != null)
-              OutlinedButton.icon(
-                onPressed: widget.onOpenScannedBills,
-                icon: const Icon(Icons.receipt_long_outlined, size: 16),
-                label: const Text('Driver Scanned Bills', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-              ),
-          ],
         ),
         const SizedBox(height: 16),
 
@@ -444,13 +436,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                 icon: const Icon(Icons.qr_code_scanner, size: 18),
                 label: const Text('Scan Next Fuel Ticket', style: TextStyle(fontWeight: FontWeight.bold)),
               ),
-              if (widget.onOpenScannedBills != null)
-                OutlinedButton.icon(
-                  onPressed: widget.onOpenScannedBills,
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12)),
-                  icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                  label: const Text('View Driver Scanned Bills', style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
             ],
           ),
         ],
@@ -484,51 +469,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-            color: GmuColors.slate50,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 10,
-              runSpacing: 8,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(6)),
-                      child: const Icon(Icons.qr_code_2, color: Colors.white, size: 16),
-                    ),
-                    const SizedBox(width: 10),
-                    const Text('STEP 1: SCAN APPROVED DRIVER FUEL QR CODE', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                  ],
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _scanningFile || _verifying ? null : _scanPhotoFile,
-                      icon: const Icon(Icons.image_outlined, size: 16),
-                      label: Text(_scanningFile ? 'Decoding QR...' : 'Scan QR Photo', style: const TextStyle(fontSize: 12)),
-                    ),
-                    ElevatedButton.icon(
-                      onPressed: _verifying ? null : (_cameraActive ? _stopCamera : _startCamera),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: _cameraActive ? GmuColors.rose600 : GmuColors.maroon,
-                        foregroundColor: _cameraActive ? Colors.white : GmuColors.gold,
-                      ),
-                      icon: Icon(_cameraActive ? Icons.videocam_off : Icons.camera_alt, size: 16),
-                      label: Text(_cameraActive ? 'Close Camera' : 'Open Camera Scanner', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1, color: GmuColors.slate200),
           Padding(
             padding: const EdgeInsets.all(20),
             child: _cameraActive && _scannerCtrl != null
@@ -639,6 +579,16 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                               ],
                             ),
                           ),
+                        ),
+                        const SizedBox(height: 14),
+                        ElevatedButton.icon(
+                          onPressed: _verifying ? null : _stopCamera,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: GmuColors.rose600,
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.videocam_off, size: 16),
+                          label: const Text('Close Camera', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                         ),
                       ],
                     ),

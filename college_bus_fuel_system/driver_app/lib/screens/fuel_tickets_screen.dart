@@ -197,10 +197,20 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
     );
   }
 
+  bool _isTicketScanned(Map<String, dynamic> t) {
+    return t['is_scanned'] == true ||
+        t['scan_status'] == 'Scanned' ||
+        t['dispense_status'] == 'DISPENSED';
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _tickets.where((t) {
-      if (_activeTab != 'ALL' && t['status'] != _activeTab) return false;
+      if (_activeTab == 'SCANNED') {
+        if (!_isTicketScanned(t)) return false;
+      } else if (_activeTab != 'ALL' && t['status'] != _activeTab) {
+        return false;
+      }
       if (_search.trim().isEmpty) return true;
       final q = _search.toLowerCase();
       return (t['ticket_number']?.toString().toLowerCase().contains(q) ?? false) ||
@@ -253,6 +263,7 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                     ('APPROVED', 'Approved (${_tickets.where((t) => t['status'] == 'APPROVED').length})'),
                     ('BILL_SUBMITTED', 'Bill Submitted (${_tickets.where((t) => t['status'] == 'BILL_SUBMITTED').length})'),
                     ('REJECTED', 'Rejected (${_tickets.where((t) => t['status'] == 'REJECTED').length})'),
+                    ('SCANNED', 'Scanned (${_tickets.where(_isTicketScanned).length})'),
                   ])
                     ChoiceChip(
                       label: Text(tab.$2, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: _activeTab == tab.$1 ? GmuColors.gold : GmuColors.slate700)),
@@ -308,8 +319,7 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                         ],
                         rows: filtered.map((t) {
                           final dispensed = t['dispense_status'] == 'DISPENSED';
-                          final isPending = t['status'] == 'PENDING';
-                          final isScanned = t['is_scanned'] == true || t['scan_status'] == 'Scanned' || dispensed;
+                          final isScanned = _isTicketScanned(t);
                           return DataRow(
                             cells: [
                               DataCell(Text(t['ticket_number']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, color: GmuColors.maroon))),
@@ -333,36 +343,10 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   mainAxisAlignment: MainAxisAlignment.end,
                                   children: [
-                                    if (isPending) ...[
-                                      ElevatedButton.icon(
-                                        onPressed: () => _approve(t),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: GmuColors.emerald600,
-                                          foregroundColor: Colors.white,
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                          minimumSize: const Size(0, 32),
-                                        ),
-                                        icon: const Icon(Icons.check, size: 14),
-                                        label: const Text('Accept', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      ElevatedButton.icon(
-                                        onPressed: () => _reject(t),
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: GmuColors.rose600,
-                                          foregroundColor: Colors.white,
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                          minimumSize: const Size(0, 32),
-                                        ),
-                                        icon: const Icon(Icons.close, size: 14),
-                                        label: const Text('Reject', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
-                                      ),
-                                      const SizedBox(width: 6),
-                                    ],
                                     Tooltip(
                                       message: 'Updated automatically when Fuel Station scans QR code',
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                                         decoration: BoxDecoration(
                                           color: isScanned ? GmuColors.emerald50 : GmuColors.slate100,
                                           borderRadius: BorderRadius.circular(8),
@@ -373,14 +357,14 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                                           children: [
                                             Icon(
                                               isScanned ? Icons.qr_code_2 : Icons.qr_code_2_outlined,
-                                              size: 14,
+                                              size: 13,
                                               color: isScanned ? GmuColors.emerald700 : GmuColors.slate500,
                                             ),
-                                            const SizedBox(width: 5),
+                                            const SizedBox(width: 4),
                                             Text(
                                               isScanned ? 'Scanned' : 'Not Scanned',
                                               style: TextStyle(
-                                                fontSize: 11.5,
+                                                fontSize: 11,
                                                 fontWeight: FontWeight.w700,
                                                 color: isScanned ? GmuColors.emerald700 : GmuColors.slate500,
                                               ),
@@ -393,11 +377,11 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                                     OutlinedButton.icon(
                                       onPressed: () => _showTicketDetail(t),
                                       style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                        minimumSize: const Size(0, 32),
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                        minimumSize: const Size(0, 30),
                                         side: const BorderSide(color: GmuColors.slate200),
                                       ),
-                                      icon: const Icon(Icons.visibility_outlined, size: 15, color: GmuColors.slate700),
+                                      icon: const Icon(Icons.visibility_outlined, size: 14, color: GmuColors.slate700),
                                       label: const Text('View', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
                                     ),
                                   ],

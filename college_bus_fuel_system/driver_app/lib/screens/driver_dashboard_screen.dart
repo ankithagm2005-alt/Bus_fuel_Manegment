@@ -4,13 +4,10 @@ import '../services/api_client.dart';
 import '../services/auth_provider.dart';
 import '../theme/gmu_theme.dart';
 import '../utils/date_utils.dart';
-import '../widgets/qr_ticket_dialog.dart';
 import '../widgets/stat_card.dart';
 
 class DriverDashboardScreen extends StatefulWidget {
-  final VoidCallback? onOpenMyQr;
-
-  const DriverDashboardScreen({super.key, this.onOpenMyQr});
+  const DriverDashboardScreen({super.key});
 
   @override
   State<DriverDashboardScreen> createState() => _DriverDashboardScreenState();
@@ -19,7 +16,6 @@ class DriverDashboardScreen extends StatefulWidget {
 class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
   Map<String, dynamic>? _assignedBus;
   List<Map<String, dynamic>> _tickets = [];
-  Map<String, dynamic>? _ticketStatus;
   bool _loading = true;
 
   @override
@@ -34,25 +30,15 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
       final results = await Future.wait([
         ApiClient.get('/buses/my-assigned').catchError((_) => <String, dynamic>{'bus': null}),
         ApiClient.get('/tickets').catchError((_) => <String, dynamic>{'tickets': []}),
-        ApiClient.get('/tickets/driver-status').catchError((_) => <String, dynamic>{}),
       ]);
       if (mounted) {
         setState(() {
           _assignedBus = results[0]['bus'] as Map<String, dynamic>?;
           _tickets = (results[1]['tickets'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-          _ticketStatus = results[2];
         });
       }
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  void _openQrView(Map<String, dynamic> ticket) {
-    if (widget.onOpenMyQr != null) {
-      widget.onOpenMyQr!();
-    } else {
-      QrTicketDialog.show(context, ticket);
     }
   }
 
@@ -62,13 +48,6 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
     if (_loading) {
       return const SizedBox(height: 260, child: Center(child: CircularProgressIndicator(color: GmuColors.maroon)));
     }
-
-    final approvedTickets = (_ticketStatus?['approved_tickets'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-    final activeTicket = approvedTickets.firstWhere(
-      (t) => t['qr_token'] != null && t['qr_token'].toString().trim().isNotEmpty && t['dispense_status'] != 'DISPENSED',
-      orElse: () => <String, dynamic>{},
-    );
-    final hasActiveTicket = activeTicket.isNotEmpty;
 
     final totalTickets = _tickets.length;
     final approvedCount = _tickets.where((t) => t['status'] == 'APPROVED' || t['status'] == 'BILL_SUBMITTED').length;
@@ -97,115 +76,10 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
         Text(
           _assignedBus != null
               ? 'Assigned Bus: ${_assignedBus!['bus_number']} (${_assignedBus!['registration_number']} • ${_assignedBus!['model_name'] ?? 'Campus Bus'})'
-              : 'Logged in as ${user?.fullName ?? user?.username ?? ''} • Select vehicle when logging fuel refills',
+              : 'Logged in as ${user?.fullName ?? user?.username ?? ''} • Raise fuel tickets using the sidebar menu',
           style: const TextStyle(fontSize: 12.5, color: GmuColors.slate500),
         ),
         const SizedBox(height: 18),
-
-        // Approved Fuel Ticket Banner
-        if (hasActiveTicket) ...[
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xFFFFFBEB), Colors.white, Color(0xFFFFFBEB)]),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: GmuColors.amber200),
-            ),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final infoSection = Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(10)),
-                      child: const Icon(Icons.local_gas_station, color: GmuColors.gold),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              const Text('Approved Fuel Authorization', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, fontFamily: 'serif')),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(color: GmuColors.maroon.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-                                child: Text(activeTicket['ticket_number']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 11.5, color: GmuColors.maroon)),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: activeTicket['dispense_status'] == 'DISPENSED' ? GmuColors.emerald50 : GmuColors.amber50,
-                                  borderRadius: BorderRadius.circular(999),
-                                  border: Border.all(color: activeTicket['dispense_status'] == 'DISPENSED' ? GmuColors.emerald200 : GmuColors.amber200),
-                                ),
-                                child: Text(
-                                  activeTicket['dispense_status'] == 'DISPENSED'
-                                      ? 'Dispensed (${activeTicket['dispensed_litres'] ?? activeTicket['approved_litres']} L)'
-                                      : 'Ready for Dispensing',
-                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: activeTicket['dispense_status'] == 'DISPENSED' ? GmuColors.emerald800 : GmuColors.amber800),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Bus: ${activeTicket['bus_number']} • Approved: ${activeTicket['approved_litres'] ?? activeTicket['requested_litres']} L Diesel • Expires: ${IstFormatter.formatDateTimeIST(activeTicket['qr_expires_at'])}',
-                            style: const TextStyle(fontSize: 12, color: GmuColors.slate600),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-                final rightActions = Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (activeTicket['qr_token'] != null && activeTicket['dispense_status'] != 'DISPENSED')
-                      ElevatedButton.icon(
-                        onPressed: () => _openQrView(activeTicket),
-                        style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: GmuColors.gold),
-                        icon: const Icon(Icons.qr_code_2, size: 18),
-                        label: const Text('My QR Code', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
-                      ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      onPressed: _fetchDriverData,
-                      icon: const Icon(Icons.refresh, size: 18),
-                      style: IconButton.styleFrom(backgroundColor: Colors.white, side: const BorderSide(color: GmuColors.slate200)),
-                    ),
-                  ],
-                );
-
-                if (constraints.maxWidth >= 720) {
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(child: infoSection),
-                      const SizedBox(width: 16),
-                      rightActions,
-                    ],
-                  );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    infoSection,
-                    const SizedBox(height: 12),
-                    Align(alignment: Alignment.centerRight, child: rightActions),
-                  ],
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 18),
-        ],
 
         // 4 KPI Cards
         LayoutBuilder(
@@ -218,9 +92,9 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
               runSpacing: gap,
               children: [
                 SizedBox(width: w, child: StatCard(title: 'Total Tickets', value: '$totalTickets Tickets', subtitle: 'All fuel tickets raised', icon: Icons.confirmation_number_outlined, color: 'blue')),
-                SizedBox(width: w, child: StatCard(title: 'Approved Tickets', value: '$approvedCount Tickets', subtitle: '$pendingCount pending approval', icon: Icons.check_circle_outline, color: 'emerald')),
+                SizedBox(width: w, child: StatCard(title: 'Approved Tickets', value: '$approvedCount Tickets', subtitle: 'Authorized by Admin', icon: Icons.check_circle_outline, color: 'emerald')),
                 SizedBox(width: w, child: StatCard(title: 'Fuel Dispensed', value: '${dispensedLitres.toStringAsFixed(1)} L', subtitle: 'Confirmed by fuel station', icon: Icons.local_gas_station, color: 'indigo')),
-                SizedBox(width: w, child: StatCard(title: 'QR Code Pass', value: hasActiveTicket ? 'Active' : 'Not Active', subtitle: hasActiveTicket ? (activeTicket['ticket_number']?.toString() ?? 'Ready') : (pendingCount > 0 ? 'Waiting admin approval' : 'No approved ticket'), icon: Icons.qr_code_2, color: 'amber')),
+                SizedBox(width: w, child: StatCard(title: 'Pending Approval', value: '$pendingCount Tickets', subtitle: 'Awaiting admin review', icon: Icons.hourglass_top_rounded, color: 'amber')),
               ],
             );
           },

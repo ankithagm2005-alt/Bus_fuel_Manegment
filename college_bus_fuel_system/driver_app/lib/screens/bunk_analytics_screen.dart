@@ -86,7 +86,6 @@ class _BunkAnalyticsScreenState extends State<BunkAnalyticsScreen> {
   Widget build(BuildContext context) {
     final summary = (_data?['summary'] as Map<String, dynamic>?) ?? {};
     final rawSeries = (_data?['time_series'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-    final fuelTypeStats = (_data?['fuel_type_stats'] as List?)?.cast<Map<String, dynamic>>() ?? [];
     final records = (_data?['records'] as List?)?.cast<Map<String, dynamic>>() ?? [];
 
     final qtyItems = <BarChartItem>[];
@@ -294,26 +293,6 @@ class _BunkAnalyticsScreenState extends State<BunkAnalyticsScreen> {
             ),
           const SizedBox(height: 18),
 
-          // Consumption Stats & Fuel Type-wise Breakdown
-          if (isWide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(child: _buildConsumptionStatsCard(avgQty, avgRate, busesFueled, dispensedCount, scannedOnlyCount)),
-                const SizedBox(width: 14),
-                Expanded(child: _buildFuelTypeStatsCard(fuelTypeStats)),
-              ],
-            )
-          else
-            Column(
-              children: [
-                _buildConsumptionStatsCard(avgQty, avgRate, busesFueled, dispensedCount, scannedOnlyCount),
-                const SizedBox(height: 14),
-                _buildFuelTypeStatsCard(fuelTypeStats),
-              ],
-            ),
-          const SizedBox(height: 18),
-
           // Period Records Summary Table
           Container(
             width: double.infinity,
@@ -369,107 +348,6 @@ class _BunkAnalyticsScreenState extends State<BunkAnalyticsScreen> {
           ),
         ],
       ],
-    );
-  }
-
-  Widget _buildConsumptionStatsCard(num avgQty, num avgRate, int busesFueled, int dispensedCount, int scannedOnlyCount) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: GmuColors.slate200)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.analytics_outlined, size: 18, color: GmuColors.maroon),
-              SizedBox(width: 8),
-              Text('Fuel Consumption Statistics', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: GmuColors.slate900)),
-            ],
-          ),
-          const Divider(height: 22, color: GmuColors.slate100),
-          _statRow('Average Fuel per Ticket', '${avgQty.toStringAsFixed(2)} Litres'),
-          _statRow('Average Fuel Rate', '₹${avgRate.toStringAsFixed(2)} / Litre'),
-          _statRow('Distinct Buses Fueled', '$busesFueled Buses'),
-          _statRow('Dispensed Confirmations', '$dispensedCount Completed'),
-          _statRow('Scanned / Pending Dispense', '$scannedOnlyCount Tickets'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFuelTypeStatsCard(List<Map<String, dynamic>> stats) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: GmuColors.slate200)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.pie_chart_outline, size: 18, color: GmuColors.maroon),
-              SizedBox(width: 8),
-              Text('Fuel Type-wise Statistics', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: GmuColors.slate900)),
-            ],
-          ),
-          const Divider(height: 22, color: GmuColors.slate100),
-          if (stats.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 18),
-              child: Text('No fuel type data available for this period.', style: TextStyle(fontSize: 12.5, color: GmuColors.slate400)),
-            )
-          else
-            ...stats.map((ft) {
-              final typeName = ft['fuel_type']?.toString() ?? 'DIESEL';
-              final cnt = ft['tickets_count'] ?? 0;
-              final qty = num.tryParse(ft['total_quantity']?.toString() ?? '0') ?? 0;
-              final amt = num.tryParse(ft['total_amount']?.toString() ?? '0') ?? 0;
-              final share = (double.tryParse(ft['share_percent']?.toString() ?? '0') ?? 0.0).clamp(0.0, 100.0);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text('$typeName ($cnt Tickets)', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: GmuColors.slate800)),
-                        Text(
-                          '${qty.toStringAsFixed(1)} L • ${IstFormatter.formatInr(amt, decimals: 0)} (${share.toStringAsFixed(1)}%)',
-                          style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, fontWeight: FontWeight.w700, color: GmuColors.maroon),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: share / 100.0,
-                        minHeight: 8,
-                        backgroundColor: GmuColors.slate100,
-                        valueColor: AlwaysStoppedAnimation<Color>(typeName == 'PETROL' ? GmuColors.amber800 : GmuColors.maroon),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
-        ],
-      ),
-    );
-  }
-
-  Widget _statRow(String label, String val) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 12.5, color: GmuColors.slate500)),
-          Text(val, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, fontFamily: 'monospace', color: GmuColors.slate900)),
-        ],
-      ),
     );
   }
 

@@ -49,6 +49,7 @@ class _AppShellState extends State<AppShell> {
           items: [
             NavItemDef(route: '/', label: 'Driver Dashboard', icon: Icons.dashboard_outlined),
             NavItemDef(route: '/raise-ticket', label: 'Raise Fuel Ticket', icon: Icons.confirmation_number_outlined),
+            NavItemDef(route: '/ticket-history', label: 'My Fuel Ticket History', icon: Icons.history_outlined),
             NavItemDef(route: '/my-qr', label: 'My QR Code', icon: Icons.qr_code_2),
           ],
         ),

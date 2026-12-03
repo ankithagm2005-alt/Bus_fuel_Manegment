@@ -346,7 +346,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                               OutlinedButton.icon(
                                 onPressed: () => _openEditDialog(u),
                                 style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                                   minimumSize: const Size(0, 32),
                                   side: const BorderSide(color: GmuColors.slate200),
                                 ),
@@ -354,35 +354,77 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                                 label: const Text('Edit', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
                               ),
                               const SizedBox(width: 6),
-                              OutlinedButton.icon(
-                                onPressed: () => _resetPassword(u),
-                                style: OutlinedButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                                  minimumSize: const Size(0, 32),
-                                  side: const BorderSide(color: GmuColors.slate200),
-                                ),
-                                icon: const Icon(Icons.key_outlined, size: 14, color: GmuColors.amber600),
-                                label: const Text('Password', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
-                              ),
-                              if (uid != currentAdminId) ...[
-                                const SizedBox(width: 6),
-                                OutlinedButton(
-                                  onPressed: () => _toggleStatus(u),
-                                  style: OutlinedButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                    minimumSize: const Size(0, 32),
-                                    side: BorderSide(color: active ? GmuColors.rose200 : GmuColors.emerald200),
-                                    foregroundColor: active ? GmuColors.rose700 : GmuColors.emerald700,
+                              PopupMenuButton<String>(
+                                tooltip: 'Account Actions',
+                                onSelected: (action) {
+                                  if (action == 'password') {
+                                    _resetPassword(u);
+                                  } else if (action == 'toggle') {
+                                    _toggleStatus(u);
+                                  } else if (action == 'delete') {
+                                    _deleteUser(u);
+                                  }
+                                },
+                                itemBuilder: (ctx) => [
+                                  const PopupMenuItem(
+                                    value: 'password',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.key_outlined, size: 16, color: GmuColors.amber600),
+                                        SizedBox(width: 8),
+                                        Text('Reset Password', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                      ],
+                                    ),
                                   ),
-                                  child: Text(active ? 'Deactivate' : 'Activate', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                  if (uid != currentAdminId) ...[
+                                    PopupMenuItem(
+                                      value: 'toggle',
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            active ? Icons.block_outlined : Icons.check_circle_outline,
+                                            size: 16,
+                                            color: active ? GmuColors.amber800 : GmuColors.emerald700,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            active ? 'Deactivate Account' : 'Activate Account',
+                                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const PopupMenuDivider(),
+                                    const PopupMenuItem(
+                                      value: 'delete',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.delete_outline, size: 16, color: GmuColors.rose600),
+                                          SizedBox(width: 8),
+                                          Text('Delete Account', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: GmuColors.rose700)),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                                child: Container(
+                                  height: 32,
+                                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                                  decoration: BoxDecoration(
+                                    color: GmuColors.slate50,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: GmuColors.slate200),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text('Manage', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: GmuColors.slate700)),
+                                      SizedBox(width: 2),
+                                      Icon(Icons.arrow_drop_down, size: 16, color: GmuColors.slate600),
+                                    ],
+                                  ),
                                 ),
-                                const SizedBox(width: 4),
-                                IconButton(
-                                  tooltip: 'Delete Account',
-                                  onPressed: () => _deleteUser(u),
-                                  icon: const Icon(Icons.delete_outline, size: 17, color: GmuColors.rose600),
-                                ),
-                              ],
+                              ),
                             ],
                           )),
                         ],
