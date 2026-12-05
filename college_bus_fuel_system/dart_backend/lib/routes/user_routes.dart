@@ -43,7 +43,12 @@ Router userRoutes() {
     final admin = getCurrentUser(request)!;
 
     final body = await request.readAsString();
-    final data = jsonDecode(body) as Map<String, dynamic>;
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(body) as Map<String, dynamic>;
+    } catch (_) {
+      return errorResponse('Malformed JSON body.', statusCode: 400);
+    }
 
     final username = data['username']?.toString().trim() ?? '';
     final email = data['email']?.toString().trim().toLowerCase() ?? '';
@@ -52,8 +57,8 @@ Router userRoutes() {
     final role = (data['role']?.toString() ?? 'DRIVER').trim().toUpperCase();
     final password = data['password']?.toString() ?? '';
 
-    if (!['DRIVER', 'PETROL_BUNK'].contains(role)) {
-      return errorResponse('Invalid role permission. Must be DRIVER or PETROL_BUNK.');
+    if (!['DRIVER', 'PETROL_BUNK', 'STUDENT'].contains(role)) {
+      return errorResponse('Invalid role permission. Must be DRIVER, PETROL_BUNK, or STUDENT.');
     }
     if (username.isEmpty || email.isEmpty || fullName.isEmpty || password.isEmpty) {
       return errorResponse('Username, email, full name, and initial password are required.');
@@ -95,6 +100,13 @@ Router userRoutes() {
     final inserted = await DB.queryOne('SELECT * FROM users WHERE username = :u', {'u': username});
     final userModel = UserModel.fromMap(inserted!);
 
+    if (role == 'STUDENT') {
+      await DB.execute(
+        'INSERT IGNORE INTO student_profiles (user_id, selected_stop_name) VALUES (:uid, NULL)',
+        {'uid': userModel.id},
+      );
+    }
+
     await AuthHelpers.logAuditAction(
       userId: admin.id,
       userRole: admin.role,
@@ -132,7 +144,12 @@ Router userRoutes() {
     final oldUser = UserModel.fromMap(userRow);
 
     final body = await request.readAsString();
-    final data = jsonDecode(body) as Map<String, dynamic>;
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(body) as Map<String, dynamic>;
+    } catch (_) {
+      return errorResponse('Malformed JSON body.', statusCode: 400);
+    }
 
     final fullName = (data['full_name']?.toString().trim() ?? oldUser.fullName);
     final email = (data['email']?.toString().trim().toLowerCase() ?? oldUser.email);
@@ -143,8 +160,8 @@ Router userRoutes() {
       return errorResponse('Full name and email are required.');
     }
 
-    if (oldUser.role != 'ADMIN' && !['DRIVER', 'PETROL_BUNK'].contains(requestedRole)) {
-      return errorResponse('Invalid role permission. Must be DRIVER or PETROL_BUNK.');
+    if (oldUser.role != 'ADMIN' && !['DRIVER', 'PETROL_BUNK', 'STUDENT'].contains(requestedRole)) {
+      return errorResponse('Invalid role permission. Must be DRIVER, PETROL_BUNK, or STUDENT.');
     }
 
     final effectiveRole = oldUser.role == 'ADMIN' ? 'ADMIN' : requestedRole;
@@ -325,7 +342,12 @@ Router userRoutes() {
     }
 
     final body = await request.readAsString();
-    final data = jsonDecode(body) as Map<String, dynamic>;
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(body) as Map<String, dynamic>;
+    } catch (_) {
+      return errorResponse('Malformed JSON body.', statusCode: 400);
+    }
     final newPassword = data['new_password']?.toString() ?? '';
 
     if (newPassword.length < 8) {

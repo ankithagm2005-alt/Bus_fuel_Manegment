@@ -17,16 +17,20 @@ import '../lib/routes/bus_routes.dart';
 import '../lib/routes/driver_routes.dart';
 import '../lib/routes/fuel_routes.dart';
 import '../lib/routes/report_routes.dart';
+import '../lib/routes/schedule_routes.dart';
+import '../lib/routes/student_routes.dart';
 import '../lib/routes/ticket_routes.dart';
 import '../lib/routes/user_routes.dart';
+import '../lib/services/student_schema_service.dart';
 import '../lib/utils/response_utils.dart';
 
 void main(List<String> args) async {
   // 1. Load configuration
   AppConfig.load();
 
-  // 2. Initialize Database pool
+  // 2. Initialize Database pool & Student/Schedule schema
   await DB.init();
+  await StudentSchemaService.ensureInitialized();
 
   // 3. Assemble API router
   final app = Router();
@@ -56,6 +60,8 @@ void main(List<String> args) async {
   app.mount('/api/analytics', analyticsRoutes());
   app.mount('/api/reports', reportRoutes());
   app.mount('/api/audit-logs', auditRoutes());
+  app.mount('/api/student', studentRoutes());
+  app.mount('/api/schedules', scheduleRoutes());
 
   // Static serving for Flutter Web Frontend & Driver App
   final baseDir = Directory.current.path;
@@ -121,12 +127,17 @@ void main(List<String> args) async {
   }
 
   final server = await io.serve(pipeline, InternetAddress.anyIPv4, serverPort);
+  HttpServer? ipv6Server;
+  try {
+    ipv6Server = await io.serve(pipeline, InternetAddress.loopbackIPv6, serverPort);
+  } catch (_) {}
   print('[Dart Server] College Bus Fuel Management System REST API running on http://127.0.0.1:${server.port}');
 
   // Graceful shutdown
   ProcessSignal.sigint.watch().listen((_) async {
     print('[Dart Server] Shutting down...');
     await server.close(force: true);
+    await ipv6Server?.close(force: true);
     await DB.close();
     exit(0);
   });

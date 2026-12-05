@@ -19,11 +19,10 @@ Router billRoutes() {
       return errorResponse('Invalid file path requested', statusCode: 400);
     }
 
-    // 2. Extract and verify user
-    final user = getCurrentUser(request);
-    if (user == null || !user.isActive) {
-      return errorResponse('Unauthorized: Valid authentication token required to view receipt documents', statusCode: 401);
-    }
+    // 2. Extract and verify user (Admin or owning Driver only)
+    final authErr = checkRole(request, ['ADMIN', 'DRIVER']);
+    if (authErr != null) return authErr;
+    final user = getCurrentUser(request)!;
 
     // 3. Driver permission check
     if (user.role == 'DRIVER') {
@@ -37,19 +36,7 @@ Router billRoutes() {
     }
 
     // 4. Locate file on disk
-    File targetFile = File('${AppConfig.uploadFolder}/$cleanName');
-    if (!targetFile.existsSync()) {
-      // Check secondary location in backend uploads if configured differently
-      final altFile = File('backend/uploads/bills/$cleanName');
-      if (altFile.existsSync()) {
-        targetFile = altFile;
-      } else {
-        final altFile2 = File('../backend/uploads/bills/$cleanName');
-        if (altFile2.existsSync()) {
-          targetFile = altFile2;
-        }
-      }
-    }
+    final targetFile = File('${AppConfig.uploadFolder}/$cleanName');
 
     if (!targetFile.existsSync()) {
       return errorResponse('Receipt image file not found on server.', statusCode: 404);

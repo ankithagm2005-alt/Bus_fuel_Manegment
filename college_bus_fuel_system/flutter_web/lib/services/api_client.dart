@@ -3,8 +3,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:web/web.dart' as web;
-import 'dart:js_interop';
+import 'web_browser_stub.dart' if (dart.library.js_interop) 'web_browser_impl.dart';
 
 class ApiException implements Exception {
   final int statusCode;
@@ -23,7 +22,7 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  static const String defaultHotspotUrl = 'http://10.241.90.105:5000';
+  static const String defaultHotspotUrl = 'http://10.212.228.37:5000';
   static const String _tokenKey = 'college_fuel_token';
   static const String _serverUrlKey = 'gmu_server_url';
 
@@ -41,12 +40,7 @@ class ApiClient {
       return _customServerUrl.replaceAll(RegExp(r'/+$'), '');
     }
     // Same-origin /api when hosted on port 3000 or 5000; if running on random debug port, target :5000
-    final loc = web.window.location;
-    final port = loc.port;
-    if (port == '3000' || port == '5000' || port.isEmpty) {
-      return '';
-    }
-    return '${loc.protocol}//${loc.hostname}:5000';
+    return resolveBrowserServerUrl();
   }
 
   static String getDisplayServerUrl() {
@@ -189,18 +183,7 @@ class ApiClient {
     final uri = _buildUri('/reports/fuel-pdf', params);
     final res = await http.get(uri, headers: _headers(json: false)).timeout(const Duration(seconds: 30));
     if (res.statusCode >= 200 && res.statusCode < 300) {
-      final blob = web.Blob(
-        [res.bodyBytes.toJS].toJS,
-        web.BlobPropertyBag(type: 'application/pdf'),
-      );
-      final url = web.URL.createObjectURL(blob);
-      final anchor = web.document.createElement('a') as web.HTMLAnchorElement;
-      anchor.href = url;
-      anchor.download = downloadFilename;
-      web.document.body?.append(anchor);
-      anchor.click();
-      anchor.remove();
-      web.URL.revokeObjectURL(url);
+      triggerPdfDownload(res.bodyBytes, downloadFilename);
     } else {
       throw ApiException(res.statusCode, 'Failed to download PDF report.');
     }
@@ -217,18 +200,7 @@ class ApiClient {
     });
     final res = await http.get(uri, headers: _headers(json: false)).timeout(const Duration(seconds: 30));
     if (res.statusCode >= 200 && res.statusCode < 300) {
-      final blob = web.Blob(
-        [res.bodyBytes.toJS].toJS,
-        web.BlobPropertyBag(type: 'application/pdf'),
-      );
-      final url = web.URL.createObjectURL(blob);
-      final anchor = web.document.createElement('a') as web.HTMLAnchorElement;
-      anchor.href = url;
-      anchor.download = downloadFilename;
-      web.document.body?.append(anchor);
-      anchor.click();
-      anchor.remove();
-      web.URL.revokeObjectURL(url);
+      triggerPdfDownload(res.bodyBytes, downloadFilename);
       return null;
     } else {
       throw ApiException(res.statusCode, 'Failed to download Fuel Station PDF report.');

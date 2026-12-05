@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/api_client.dart';
@@ -17,8 +18,14 @@ class RaiseFuelTicketScreen extends StatefulWidget {
 
 class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
   Map<String, dynamic>? _assignedBus;
+  Map<String, dynamic>? _activeTicket;
+  double? _previousOdometer;
   bool _loading = true;
+  bool _fetching = false;
   bool _submitting = false;
+  bool _userEditedOdo = false;
+  Timer? _pollTimer;
+  Timer? _expiryTimer;
 
   final _litresCtrl = TextEditingController();
   final _odoCtrl = TextEditingController();
@@ -29,23 +36,120 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
   @override
   void initState() {
     super.initState();
-    _loadBus();
+    _loadData();
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      if (_activeTicket != null) {
+        _loadData(silent: true, preserveMessages: true);
+      }
+    });
   }
 
-  Future<void> _loadBus() async {
-    setState(() => _loading = true);
+  bool _isBlockingTicket(Map<String, dynamic> t, DateTime nowUtc) {
+    final status = (t['status']?.toString() ?? '').toUpperCase();
+    if (status == 'PENDING') return true;
+    if (status != 'APPROVED') return false;
+    if (t['is_expired'] == true) return false;
+    final qrToken = (t['qr_token']?.toString() ?? '').trim();
+    final dispenseStatus = (t['dispense_status']?.toString() ?? 'NOT_DISPENSED').toUpperCase();
+    if (qrToken.isEmpty || dispenseStatus == 'DISPENSED') return false;
+    final rawExp = t['qr_expires_at']?.toString();
+    if (rawExp != null && rawExp.isNotEmpty) {
+      final exp = DateTime.tryParse(rawExp);
+      if (exp != null && !nowUtc.isBefore(exp.toUtc())) return false;
+    }
+    return true;
+  }
+
+  void _scheduleExpiryTimer(Map<String, dynamic>? blocking) {
+    _expiryTimer?.cancel();
+    if (blocking == null) return;
+    final rawExp = blocking['qr_expires_at']?.toString();
+    if (rawExp == null || rawExp.isEmpty) return;
+    final exp = DateTime.tryParse(rawExp)?.toUtc();
+    if (exp == null) return;
+    final diff = exp.difference(DateTime.now().toUtc());
+    if (diff.isNegative) return;
+    _expiryTimer = Timer(diff + const Duration(milliseconds: 300), () {
+      if (mounted) _loadData(silent: true, preserveMessages: true);
+    });
+  }
+
+  String _blockingMessage(Map<String, dynamic> ticket) {
+    final tn = ticket['ticket_number']?.toString() ?? '';
+    final isApproved = (ticket['status']?.toString() ?? '').toUpperCase() == 'APPROVED';
+    if (isApproved) {
+      return 'You already have an active QR code for Ticket $tn. Please use your existing QR code at the petrol bunk until the transaction is completed before raising a new fuel ticket.';
+    }
+    return 'You already have a pending fuel ticket ($tn) awaiting Administrator approval. Only one active fuel ticket is allowed until the current process is completed.';
+  }
+
+  double? _resolvePreviousOdometer(Map<String, dynamic>? bus, List<Map<String, dynamic>> tickets) {
+    final prevFromApi = double.tryParse(bus?['previous_odometer']?.toString() ?? '');
+    if (prevFromApi != null && prevFromApi > 0) return prevFromApi;
+
+    final busId = bus?['id']?.toString();
+    for (final t in tickets) {
+      if (busId != null && t['bus_id']?.toString() != busId) continue;
+      final ticketOdo = double.tryParse(t['odometer_reading']?.toString() ?? '');
+      if (ticketOdo != null && ticketOdo > 0) return ticketOdo;
+    }
+
+    final busCurrent = double.tryParse(bus?['current_odometer']?.toString() ?? '');
+    if (busCurrent != null && busCurrent >= 0) return busCurrent;
+    return null;
+  }
+
+  String _formatOdoInput(double val) {
+    return val == val.roundToDouble() ? val.round().toString() : val.toString();
+  }
+
+  Future<void> _loadData({bool preserveMessages = false, bool silent = false}) async {
+    if (_fetching) return;
+    _fetching = true;
+    if (!silent) {
+      setState(() {
+        _loading = true;
+        if (!preserveMessages) {
+          _errorMsg = '';
+        }
+      });
+    }
     try {
-      final res = await ApiClient.get('/buses/my-assigned').catchError((_) => <String, dynamic>{'bus': null});
+      final results = await Future.wait([
+        ApiClient.get('/buses/my-assigned').catchError((_) => <String, dynamic>{'bus': null}),
+        ApiClient.get('/tickets').catchError((_) => <String, dynamic>{'tickets': []}),
+      ]);
       if (mounted) {
+        final bus = results[0]['bus'] as Map<String, dynamic>?;
+        final tickets = (results[1]['tickets'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+        final nowUtc = DateTime.now().toUtc();
+        Map<String, dynamic>? blocking;
+        for (final t in tickets) {
+          if (_isBlockingTicket(t, nowUtc)) {
+            blocking = t;
+            break;
+          }
+        }
+        final prevOdo = _resolvePreviousOdometer(bus, tickets);
+
         setState(() {
-          _assignedBus = res['bus'] as Map<String, dynamic>?;
-          if (_assignedBus != null && _odoCtrl.text.isEmpty) {
-            _odoCtrl.text = (_assignedBus!['current_odometer'] ?? '').toString();
+          _assignedBus = bus;
+          _activeTicket = blocking;
+          _previousOdometer = prevOdo;
+          if (blocking != null && _successMsg.isEmpty) {
+            _errorMsg = _blockingMessage(blocking);
+          } else if (blocking == null && silent) {
+            _errorMsg = '';
+          }
+          if (prevOdo != null && (!_userEditedOdo || _odoCtrl.text.trim().isEmpty)) {
+            _odoCtrl.text = _formatOdoInput(prevOdo);
           }
         });
+        _scheduleExpiryTimer(blocking);
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      _fetching = false;
+      if (mounted && !silent) setState(() => _loading = false);
     }
   }
 
@@ -54,6 +158,11 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
       _errorMsg = '';
       _successMsg = '';
     });
+
+    if (_activeTicket != null) {
+      setState(() => _errorMsg = _blockingMessage(_activeTicket!));
+      return;
+    }
 
     if (_assignedBus == null) {
       setState(() => _errorMsg = 'No active bus is assigned to your profile. Please contact the administrator.');
@@ -91,7 +200,9 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
       });
       _litresCtrl.clear();
       _reasonCtrl.clear();
+      _userEditedOdo = false;
       setState(() => _successMsg = res['message']?.toString() ?? 'Fuel ticket raised successfully!');
+      await _loadData(preserveMessages: true);
     } on ApiException catch (e) {
       setState(() => _errorMsg = e.message);
     } finally {
@@ -101,6 +212,8 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
+    _expiryTimer?.cancel();
     _litresCtrl.dispose();
     _odoCtrl.dispose();
     _reasonCtrl.dispose();
@@ -127,6 +240,13 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
             decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(10)),
             child: const Icon(Icons.confirmation_number, color: GmuColors.goldMuted, size: 20),
           ),
+          actions: [
+            OutlinedButton.icon(
+              onPressed: _loadData,
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('Refresh', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+            ),
+          ],
         ),
         const SizedBox(height: 16),
 
@@ -230,7 +350,14 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
                           child: TextField(
                             controller: _odoCtrl,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(labelText: 'Current Odometer Reading (km)', hintText: 'e.g. 42500'),
+                            onChanged: (_) => _userEditedOdo = true,
+                            decoration: InputDecoration(
+                              labelText: 'Current Odometer Reading (km)',
+                              hintText: 'e.g. 42500',
+                              helperText: _previousOdometer != null
+                                  ? 'Previous reading: ${IstFormatter.formatNumber(_previousOdometer, decimals: 0)} km'
+                                  : null,
+                            ),
                           ),
                         ),
                       ],
@@ -248,10 +375,13 @@ class _RaiseFuelTicketScreenState extends State<RaiseFuelTicketScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: ElevatedButton.icon(
-                        onPressed: _submitting ? null : _submitTicket,
+                        onPressed: (_submitting || _activeTicket != null) ? null : _submitTicket,
                         style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
                         icon: const Icon(Icons.send, size: 16, color: GmuColors.gold),
-                        label: Text(_submitting ? 'Submitting Ticket...' : 'Submit Fuel Ticket Request', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        label: Text(
+                          _submitting ? 'Submitting Ticket...' : 'Submit Fuel Ticket Request',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
                       ),
                     ),
                   ],

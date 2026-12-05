@@ -283,7 +283,7 @@ Router analyticsRoutes() {
 
   // GET /api/analytics/periodic-report
   router.get('/periodic-report', (Request request) async {
-    final authErr = checkRole(request, ['ADMIN', 'VC']);
+    final authErr = checkRole(request, ['ADMIN']);
     if (authErr != null) return authErr;
 
     var period = (request.url.queryParameters['period'] ?? 'monthly').toLowerCase();

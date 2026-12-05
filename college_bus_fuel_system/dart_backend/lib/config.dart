@@ -6,11 +6,11 @@ class AppConfig {
   static late final String mysqlUser;
   static late final String mysqlPassword;
   static late final String mysqlDatabase;
+  static late final bool mysqlSsl;
 
   static late final String jwtSecretKey;
   static late final int port;
   static late final String uploadFolder;
-  static late final bool vcCanApprove;
 
   static void load() {
     final envMap = <String, String>{};
@@ -47,8 +47,10 @@ class AppConfig {
     mysqlHost = getVal('MYSQL_HOST', '127.0.0.1');
     mysqlPort = int.tryParse(getVal('MYSQL_PORT', '3306')) ?? 3306;
     mysqlUser = getVal('MYSQL_USER', 'root');
-    mysqlPassword = getVal('MYSQL_PASSWORD', '');
+    mysqlPassword = getVal('MYSQL_PASSWORD', 'harsha');
     mysqlDatabase = getVal('MYSQL_DATABASE', 'gmu_fuel_management');
+    final rawSsl = getVal('MYSQL_SSL', 'true').trim().toLowerCase();
+    mysqlSsl = rawSsl != 'false' && rawSsl != '0' && rawSsl != 'no';
 
     jwtSecretKey = getVal('JWT_SECRET_KEY', 'jwt-college-fuel-auth-token-super-secure-key-2026');
     port = int.tryParse(getVal('PORT', '5000')) ?? 5000;
@@ -65,7 +67,5 @@ class AppConfig {
 
     // Ensure uploads directory exists
     Directory(uploadFolder).createSync(recursive: true);
-
-    vcCanApprove = false;
   }
 }

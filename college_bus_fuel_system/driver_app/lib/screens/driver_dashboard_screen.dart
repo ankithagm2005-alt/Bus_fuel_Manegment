@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/api_client.dart';
@@ -17,28 +18,68 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
   Map<String, dynamic>? _assignedBus;
   List<Map<String, dynamic>> _tickets = [];
   bool _loading = true;
+  bool _fetching = false;
+  Timer? _pollTimer;
+  Timer? _expiryTimer;
 
   @override
   void initState() {
     super.initState();
     _fetchDriverData();
+    _pollTimer = Timer.periodic(const Duration(seconds: 4), (_) {
+      _fetchDriverData(silent: true);
+    });
   }
 
-  Future<void> _fetchDriverData() async {
-    setState(() => _loading = true);
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    _expiryTimer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleExpiryTimer(List<Map<String, dynamic>> tickets) {
+    _expiryTimer?.cancel();
+    final nowUtc = DateTime.now().toUtc();
+    Duration? soonest;
+    for (final t in tickets) {
+      if ((t['status']?.toString() ?? '').toUpperCase() != 'APPROVED') continue;
+      if ((t['dispense_status']?.toString() ?? '').toUpperCase() == 'DISPENSED') continue;
+      final rawExp = t['qr_expires_at']?.toString();
+      if (rawExp == null || rawExp.isEmpty) continue;
+      final exp = DateTime.tryParse(rawExp)?.toUtc();
+      if (exp == null) continue;
+      final diff = exp.difference(nowUtc);
+      if (diff.isNegative) continue;
+      if (soonest == null || diff < soonest) soonest = diff;
+    }
+    if (soonest != null) {
+      _expiryTimer = Timer(soonest + const Duration(milliseconds: 300), () {
+        if (mounted) _fetchDriverData(silent: true);
+      });
+    }
+  }
+
+  Future<void> _fetchDriverData({bool silent = false}) async {
+    if (_fetching) return;
+    _fetching = true;
+    if (!silent) setState(() => _loading = true);
     try {
       final results = await Future.wait([
         ApiClient.get('/buses/my-assigned').catchError((_) => <String, dynamic>{'bus': null}),
         ApiClient.get('/tickets').catchError((_) => <String, dynamic>{'tickets': []}),
       ]);
       if (mounted) {
+        final loadedTickets = (results[1]['tickets'] as List?)?.cast<Map<String, dynamic>>() ?? [];
         setState(() {
           _assignedBus = results[0]['bus'] as Map<String, dynamic>?;
-          _tickets = (results[1]['tickets'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+          _tickets = loadedTickets;
         });
+        _scheduleExpiryTimer(loadedTickets);
       }
     } finally {
-      if (mounted) setState(() => _loading = false);
+      _fetching = false;
+      if (mounted && !silent) setState(() => _loading = false);
     }
   }
 
@@ -61,23 +102,42 @@ class _DriverDashboardScreenState extends State<DriverDashboardScreen> {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(999)),
-              child: const Text('DRIVER PORTAL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GmuColors.gold, letterSpacing: 0.8)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    runSpacing: 4,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(color: GmuColors.maroon, borderRadius: BorderRadius.circular(999)),
+                        child: const Text('DRIVER PORTAL', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GmuColors.gold, letterSpacing: 0.8)),
+                      ),
+                      Text('Driver: ${user?.fullName ?? user?.username ?? ''}', style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace', color: GmuColors.slate400)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  const Text('Driver Fuel Operations Dashboard', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
+                  const SizedBox(height: 4),
+                  Text(
+                    _assignedBus != null
+                        ? 'Assigned Bus: ${_assignedBus!['bus_number']} (${_assignedBus!['registration_number']} • ${_assignedBus!['model_name'] ?? 'Campus Bus'})'
+                        : 'Logged in as ${user?.fullName ?? user?.username ?? ''} • Raise fuel tickets using the sidebar menu',
+                    style: const TextStyle(fontSize: 12.5, color: GmuColors.slate500),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(width: 10),
-            Text('Driver: ${user?.fullName ?? user?.username ?? ''}', style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace', color: GmuColors.slate400)),
+            OutlinedButton.icon(
+              onPressed: _fetchDriverData,
+              icon: const Icon(Icons.refresh, size: 16),
+              label: const Text('Refresh', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+            ),
           ],
-        ),
-        const SizedBox(height: 6),
-        const Text('Driver Fuel Operations Dashboard', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFamily: 'serif', color: GmuColors.slate900)),
-        const SizedBox(height: 4),
-        Text(
-          _assignedBus != null
-              ? 'Assigned Bus: ${_assignedBus!['bus_number']} (${_assignedBus!['registration_number']} • ${_assignedBus!['model_name'] ?? 'Campus Bus'})'
-              : 'Logged in as ${user?.fullName ?? user?.username ?? ''} • Raise fuel tickets using the sidebar menu',
-          style: const TextStyle(fontSize: 12.5, color: GmuColors.slate500),
         ),
         const SizedBox(height: 18),
 

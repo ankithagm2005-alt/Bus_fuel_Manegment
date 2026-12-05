@@ -6,7 +6,6 @@ import '../services/api_client.dart';
 import '../services/auth_provider.dart';
 import '../services/qr_scanner_bridge.dart';
 import '../theme/gmu_theme.dart';
-import '../utils/date_utils.dart';
 import '../widgets/full_width_table.dart';
 import '../widgets/page_header.dart';
 
@@ -20,8 +19,6 @@ class BunkDashboardScreen extends StatefulWidget {
 }
 
 class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
-  final _dispensedCtrl = TextEditingController();
-  final _rateCtrl = TextEditingController();
   MobileScannerController? _scannerCtrl;
 
   bool _verifying = false;
@@ -49,8 +46,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
   @override
   void dispose() {
     _scannerCtrl?.dispose();
-    _dispensedCtrl.dispose();
-    _rateCtrl.dispose();
     super.dispose();
   }
 
@@ -197,8 +192,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
           setState(() {
             _activeQrToken = token;
             _ticketData = t;
-            _dispensedCtrl.text = (t['approved_litres'] ?? '').toString();
-            _rateCtrl.text = (t['rate_per_litre'] ?? 90.0).toString();
             final billNum = scannedBill?['bill_number']?.toString() ?? '';
             _successMsg = billNum.isNotEmpty
                 ? 'QR Verified & Scanned Bill ($billNum) saved to MySQL.'
@@ -232,31 +225,14 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
     }
   }
 
-  double _computedAmount() {
-    final l = double.tryParse(_dispensedCtrl.text.trim()) ?? 0.0;
-    final r = double.tryParse(_rateCtrl.text.trim()) ?? 0.0;
-    return l * r;
-  }
-
   Future<void> _confirmDispense() async {
     final t = _ticketData;
     final token = _activeQrToken;
     if (t == null || token == null || token.isEmpty) return;
 
-    final litres = double.tryParse(_dispensedCtrl.text.trim());
-    final rate = double.tryParse(_rateCtrl.text.trim());
-    final maxApproved = double.tryParse(t['approved_litres']?.toString() ?? '0') ?? 0;
-
-    if (litres == null || litres <= 0) {
-      setState(() => _errorMsg = 'Please enter a valid fuel quantity in litres.');
-      return;
-    }
-    if (litres > maxApproved) {
-      setState(() => _errorMsg = 'Dispensed quantity ($litres L) cannot exceed the approved ceiling of $maxApproved L.');
-      return;
-    }
-    if (rate == null || rate <= 0) {
-      setState(() => _errorMsg = 'Please enter a valid fuel rate per litre.');
+    final litres = double.tryParse((t['approved_litres'] ?? t['requested_litres'] ?? '0').toString()) ?? 0.0;
+    if (litres <= 0) {
+      setState(() => _errorMsg = 'Invalid approved fuel quantity on this ticket.');
       return;
     }
 
@@ -266,21 +242,16 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
     });
 
     try {
-      final totalAmount = double.parse((litres * rate).toStringAsFixed(2));
       final res = await ApiClient.post('/bunk/confirm-dispense', {
         'qr_token': token,
         'dispensed_litres': litres,
-        'rate_per_litre': rate,
-        'fuel_amount': totalAmount,
       });
       if (mounted) {
         setState(() {
           _confirmedReceipt = res;
-          _successMsg = 'Fuel dispensing of $litres L (${IstFormatter.formatInr(totalAmount)}) for Ticket #${res['ticket_number']} saved to MySQL!';
+          _successMsg = 'Fuel dispensing of $litres L for Ticket #${res['ticket_number']} saved to MySQL!';
           _ticketData = null;
           _activeQrToken = null;
-          _dispensedCtrl.clear();
-          _rateCtrl.clear();
         });
       }
       await _fetchHistory();
@@ -296,8 +267,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
       _ticketData = null;
       _confirmedReceipt = null;
       _activeQrToken = null;
-      _dispensedCtrl.clear();
-      _rateCtrl.clear();
       _errorMsg = '';
       _successMsg = '';
       _scanHandled = false;
@@ -417,7 +386,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                   _receiptRow('Bus Identifier:', c['bus_number']?.toString() ?? ''),
                   _receiptRow('Fuel Type:', c['fuel_type']?.toString() ?? 'DIESEL'),
                   _receiptRow('Fuel Supplied:', '${c['dispensed_litres']} Litres', highlight: GmuColors.emerald700),
-                  _receiptRow('Total Fuel Amount:', IstFormatter.formatInr(num.tryParse(c['fuel_amount']?.toString() ?? '0') ?? 0), highlight: GmuColors.maroon),
                   _receiptRow('Dispense Time:', c['dispensed_at_ist']?.toString() ?? ''),
                   _receiptRow('Recorded Station:', c['station_name']?.toString() ?? ''),
                 ],
@@ -659,7 +627,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
 
   Widget _buildVerifyAndDispenseCard() {
     final t = _ticketData!;
-    final estAmount = _computedAmount();
     return Container(
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: GmuColors.slate300)),
       clipBehavior: Clip.antiAlias,
@@ -676,7 +643,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                   children: [
                     Icon(Icons.check_circle, color: GmuColors.emerald600, size: 20),
                     SizedBox(width: 8),
-                    Text('STEP 2: APPROVED TICKET VERIFIED', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: GmuColors.amber950)),
+                    Text('APPROVED TICKET VERIFIED', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: GmuColors.amber950)),
                   ],
                 ),
                 Container(
@@ -708,87 +675,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                   },
                 ),
                 const SizedBox(height: 18),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(color: GmuColors.amber50, borderRadius: BorderRadius.circular(12), border: Border.all(color: GmuColors.amber200)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('STEP 3: CONFIRM ACTUAL ${t['fuel_type'] ?? 'FUEL'} SUPPLIED & AMOUNT', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: GmuColors.maroon)),
-                      const SizedBox(height: 10),
-                      LayoutBuilder(
-                        builder: (context, c) {
-                          final wide = c.maxWidth >= 560;
-                          final qtyField = TextField(
-                            controller: _dispensedCtrl,
-                            keyboardType: TextInputType.number,
-                            onChanged: (_) => setState(() {}),
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                            decoration: InputDecoration(
-                              labelText: 'Fuel Supplied (Litres)',
-                              hintText: 'Max ${t['approved_litres']}',
-                              suffixText: 'L',
-                            ),
-                          );
-                          final rateField = TextField(
-                            controller: _rateCtrl,
-                            keyboardType: TextInputType.number,
-                            onChanged: (_) => setState(() {}),
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                            decoration: const InputDecoration(
-                              labelText: 'Rate per Litre (₹)',
-                              suffixText: '₹/L',
-                            ),
-                          );
-                          final amtBox = Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: GmuColors.amber200),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('TOTAL FUEL AMOUNT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GmuColors.slate400)),
-                                const SizedBox(height: 2),
-                                Text(
-                                  IstFormatter.formatInr(estAmount, decimals: 2),
-                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: GmuColors.maroon),
-                                ),
-                              ],
-                            ),
-                          );
-
-                          if (wide) {
-                            return Row(
-                              children: [
-                                Expanded(child: qtyField),
-                                const SizedBox(width: 12),
-                                Expanded(child: rateField),
-                                const SizedBox(width: 12),
-                                Expanded(child: amtBox),
-                              ],
-                            );
-                          }
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              qtyField,
-                              const SizedBox(height: 10),
-                              rateField,
-                              const SizedBox(height: 10),
-                              amtBox,
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      Text('Approved ceiling: ${t['approved_litres']} L • Actual cannot exceed approved limit', style: const TextStyle(fontSize: 11.5, color: GmuColors.slate600)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
@@ -798,7 +684,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                       onPressed: _confirming ? null : _confirmDispense,
                       style: ElevatedButton.styleFrom(backgroundColor: GmuColors.maroon, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
                       icon: const Icon(Icons.check_circle_outline, size: 18),
-                      label: Text(_confirming ? 'Recording...' : 'Step 4: Confirm Fuel Dispensed', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      label: Text(_confirming ? 'Recording...' : 'Confirm Fuel Dispensed', style: const TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ],
                 ),

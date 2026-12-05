@@ -314,9 +314,9 @@ Router bunkRoutes() {
     if (rawExpiry == null) {
       return errorResponse('This fuel ticket does not have a valid QR expiration date. Verification rejected.', statusCode: 410);
     }
-    final expiresAt = rawExpiry is DateTime ? rawExpiry : IstDateUtils.parseDate(rawExpiry.toString());
-    if (expiresAt == null || IstDateUtils.nowUtc().isAfter(expiresAt)) {
-      final formattedExp = expiresAt != null ? IstDateUtils.formatIstDateTime(expiresAt) : 'the specified deadline';
+    final expiresAt = IstDateUtils.parseDate(rawExpiry);
+    if (expiresAt == null || !IstDateUtils.nowUtc().isBefore(expiresAt)) {
+      final formattedExp = expiresAt != null ? '${IstDateUtils.formatIstDateTime(expiresAt)} IST' : 'the specified deadline';
       return errorResponse('This fuel ticket QR expired on $formattedExp. Please ask the driver to request a new ticket.', statusCode: 410);
     }
 
@@ -436,9 +436,12 @@ Router bunkRoutes() {
       return errorResponse('qr_token is required.', statusCode: 400);
     }
 
-    final dispensedLitres = double.tryParse(data['dispensed_litres']?.toString() ?? '') ?? 0.0;
-    if (dispensedLitres <= 0) {
-      return errorResponse('Dispensed fuel quantity must be greater than 0 litres.', statusCode: 400);
+    final rawLitres = data['dispensed_litres'];
+    if (rawLitres != null) {
+      final parsedLitres = double.tryParse(rawLitres.toString()) ?? 0.0;
+      if (parsedLitres <= 0) {
+        return errorResponse('Dispensed fuel quantity must be greater than 0 litres.', statusCode: 400);
+      }
     }
 
     final row = await DB.queryOne('$_bunkTicketQuery WHERE t.qr_token = :token', {'token': token});
@@ -450,6 +453,9 @@ Router bunkRoutes() {
     final status = row['status']?.toString() ?? '';
     final ticketNumber = row['ticket_number']?.toString() ?? '';
     final requestedLitres = double.tryParse(row['requested_litres']?.toString() ?? '0.0') ?? 0.0;
+    final dispensedLitres = rawLitres != null
+        ? (double.tryParse(rawLitres.toString()) ?? requestedLitres)
+        : requestedLitres;
     final busNumber = row['bus_number']?.toString() ?? '';
     final busReg = row['registration_number']?.toString() ?? '';
     final driverId = int.parse(row['driver_id'].toString());
@@ -465,9 +471,9 @@ Router bunkRoutes() {
     if (rawExpiry == null) {
       return errorResponse('Cannot dispense: This fuel ticket does not have a valid QR expiration date.', statusCode: 410);
     }
-    final expiresAt = rawExpiry is DateTime ? rawExpiry : IstDateUtils.parseDate(rawExpiry.toString());
-    if (expiresAt == null || IstDateUtils.nowUtc().isAfter(expiresAt)) {
-      final formattedExp = expiresAt != null ? IstDateUtils.formatIstDateTime(expiresAt) : 'the specified deadline';
+    final expiresAt = IstDateUtils.parseDate(rawExpiry);
+    if (expiresAt == null || !IstDateUtils.nowUtc().isBefore(expiresAt)) {
+      final formattedExp = expiresAt != null ? '${IstDateUtils.formatIstDateTime(expiresAt)} IST' : 'the specified deadline';
       return errorResponse('Cannot dispense: This fuel ticket QR code expired on $formattedExp.', statusCode: 410);
     }
 
@@ -508,7 +514,7 @@ Router bunkRoutes() {
       '  AND status = "APPROVED" '
       '  AND dispense_status = "NOT_DISPENSED" '
       '  AND qr_expires_at IS NOT NULL '
-      '  AND qr_expires_at >= :now',
+      '  AND qr_expires_at > :now',
       {
         'litres': dispensedLitres,
         'bunk_uid': attendant.id,
@@ -523,8 +529,17 @@ Router bunkRoutes() {
 
     final stationName = attendant.fullName.isNotEmpty ? attendant.fullName : attendant.username;
     final billNumber = 'SB-${ticketNumber.replaceFirst('TK-', '')}';
-    final odo = double.tryParse(row['odometer_reading']?.toString() ?? '0.0') ?? 0.0;
+    final suppliedOdo = double.tryParse(data['odometer_reading']?.toString() ?? '');
+    final ticketOdo = double.tryParse(row['odometer_reading']?.toString() ?? '0.0') ?? 0.0;
+    final odo = (suppliedOdo != null && suppliedOdo > 0) ? suppliedOdo : ticketOdo;
     final finalDetails = 'Dispensed ${dispensedLitres.toStringAsFixed(2)} L $fuelType @ Rs. ${rate.toStringAsFixed(2)}/L (Total Rs. ${finalAmount.toStringAsFixed(2)}) for Ticket $ticketNumber • Vehicle $busNumber ($busReg) • Odometer ${odo.toStringAsFixed(0)} km';
+
+    if (odo > 0) {
+      await DB.execute(
+        'UPDATE buses SET current_odometer = :odo, updated_at = :now WHERE id = :bid',
+        {'odo': odo, 'now': nowStr, 'bid': busId},
+      );
+    }
 
     await DB.execute('''
       INSERT INTO bunk_scanned_bills
@@ -575,6 +590,7 @@ Router bunkRoutes() {
       'bus_number': busNumber,
       'fuel_type': fuelType,
       'dispensed_litres': dispensedLitres,
+      'odometer_reading': odo,
       'rate_per_litre': rate,
       'fuel_amount': finalAmount,
       'dispensed_at': nowStr,

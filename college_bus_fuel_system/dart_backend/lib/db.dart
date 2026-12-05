@@ -15,6 +15,7 @@ class DB {
       password: AppConfig.mysqlPassword,
       maxConnections: 10,
       databaseName: AppConfig.mysqlDatabase,
+      secure: AppConfig.mysqlSsl,
     );
 
     // Test connection

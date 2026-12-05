@@ -60,7 +60,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextField(controller: fullCtrl, decoration: const InputDecoration(labelText: 'Full Legal Name', hintText: 'Ramesh Gowda')),
+                  TextField(controller: fullCtrl, decoration: const InputDecoration(labelText: 'Full Name', hintText: 'Ramesh Gowda')),
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -73,6 +73,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           items: const [
                             DropdownMenuItem(value: 'DRIVER', child: Text('DRIVER')),
                             DropdownMenuItem(value: 'PETROL_BUNK', child: Text('PETROL BUNK')),
+                            DropdownMenuItem(value: 'STUDENT', child: Text('STUDENT')),
                           ],
                           onChanged: (v) => setLocal(() => role = v ?? 'DRIVER'),
                         ),
@@ -127,7 +128,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     final emailCtrl = TextEditingController(text: u['email']?.toString() ?? '');
     final phoneCtrl = TextEditingController(text: u['phone_number']?.toString() ?? '');
     final isAdmin = (u['role']?.toString() ?? '').toUpperCase() == 'ADMIN';
-    String role = isAdmin ? 'ADMIN' : ((u['role']?.toString() ?? 'DRIVER').toUpperCase() == 'PETROL_BUNK' ? 'PETROL_BUNK' : 'DRIVER');
+    final rawRole = (u['role']?.toString() ?? 'DRIVER').toUpperCase();
+    String role = isAdmin
+        ? 'ADMIN'
+        : (['DRIVER', 'PETROL_BUNK', 'STUDENT'].contains(rawRole) ? rawRole : 'DRIVER');
 
     final ok = await showDialog<bool>(
       context: context,
@@ -153,6 +157,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       items: const [
                         DropdownMenuItem(value: 'DRIVER', child: Text('DRIVER')),
                         DropdownMenuItem(value: 'PETROL_BUNK', child: Text('PETROL BUNK')),
+                        DropdownMenuItem(value: 'STUDENT', child: Text('STUDENT')),
                       ],
                       onChanged: (v) => setLocal(() => role = v ?? 'DRIVER'),
                     ),
@@ -327,11 +332,38 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                           DataCell(Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: role == 'ADMIN' ? GmuColors.rose50 : role == 'PETROL_BUNK' ? GmuColors.amber50 : GmuColors.blue50,
+                              color: role == 'ADMIN'
+                                  ? GmuColors.rose50
+                                  : role == 'PETROL_BUNK'
+                                      ? GmuColors.amber50
+                                      : role == 'STUDENT'
+                                          ? GmuColors.emerald50
+                                          : GmuColors.blue50,
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(color: role == 'ADMIN' ? GmuColors.rose200 : role == 'PETROL_BUNK' ? GmuColors.amber200 : GmuColors.blue200),
+                              border: Border.all(
+                                color: role == 'ADMIN'
+                                    ? GmuColors.rose200
+                                    : role == 'PETROL_BUNK'
+                                        ? GmuColors.amber200
+                                        : role == 'STUDENT'
+                                            ? GmuColors.emerald200
+                                            : GmuColors.blue200,
+                              ),
                             ),
-                            child: Text(role, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: role == 'ADMIN' ? GmuColors.maroon : role == 'PETROL_BUNK' ? GmuColors.amber800 : GmuColors.blue700)),
+                            child: Text(
+                              role,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: role == 'ADMIN'
+                                    ? GmuColors.maroon
+                                    : role == 'PETROL_BUNK'
+                                        ? GmuColors.amber800
+                                        : role == 'STUDENT'
+                                            ? GmuColors.emerald800
+                                            : GmuColors.blue700,
+                              ),
+                            ),
                           )),
                           DataCell(Text(u['phone_number']?.toString().isNotEmpty == true ? u['phone_number'].toString() : '—', style: const TextStyle(fontFamily: 'monospace'))),
                           DataCell(Container(

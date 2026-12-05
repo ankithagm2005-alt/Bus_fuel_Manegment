@@ -53,9 +53,12 @@ class _LoginScreenState extends State<LoginScreen> {
       } else if (role == 'DRIVER') {
         _identifierCtrl.text = 'driver_rajesh';
         _passwordCtrl.text = 'Driver@2026';
-      } else {
+      } else if (role == 'PETROL_BUNK') {
         _identifierCtrl.text = 'bunk_ioc_test';
         _passwordCtrl.text = 'Bunk@2026';
+      } else {
+        _identifierCtrl.text = 'student_demo';
+        _passwordCtrl.text = 'Student@2026';
       }
     });
   }
@@ -90,7 +93,12 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      await context.read<AuthProvider>().login(id, pw);
+      final auth = context.read<AuthProvider>();
+      if (_roleTab == 'STUDENT') {
+        await auth.studentLogin(id, pw);
+      } else {
+        await auth.login(id, pw);
+      }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
@@ -238,20 +246,22 @@ class _LoginScreenState extends State<LoginScreen> {
                             clipBehavior: Clip.antiAlias,
                             child: Column(
                               children: [
-                                // Role Switcher Tabs
-                                Container(
-                                  color: GmuColors.slate100,
-                                  padding: const EdgeInsets.all(6),
-                                  child: Row(
-                                    children: [
-                                      _roleTabBtn('ADMIN', 'Admin Login', Icons.shield_outlined),
-                                      const SizedBox(width: 6),
-                                      _roleTabBtn('DRIVER', 'Driver Login', Icons.directions_bus_outlined),
-                                      const SizedBox(width: 6),
-                                      _roleTabBtn('PETROL_BUNK', 'Bunk Login', Icons.local_gas_station_outlined),
-                                    ],
+                                  // Role Switcher Tabs
+                                  Container(
+                                    color: GmuColors.slate100,
+                                    padding: const EdgeInsets.all(6),
+                                    child: Row(
+                                      children: [
+                                        _roleTabBtn('ADMIN', isWide ? 'Admin' : 'Admin', Icons.shield_outlined),
+                                        const SizedBox(width: 4),
+                                        _roleTabBtn('DRIVER', 'Driver', Icons.directions_bus_outlined),
+                                        const SizedBox(width: 4),
+                                        _roleTabBtn('PETROL_BUNK', 'Bunk', Icons.local_gas_station_outlined),
+                                        const SizedBox(width: 4),
+                                        _roleTabBtn('STUDENT', 'Student', Icons.school_outlined),
+                                      ],
+                                    ),
                                   ),
-                                ),
                                 const Divider(height: 1, color: GmuColors.slate200),
 
                                 Padding(
@@ -287,7 +297,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                             ? 'DRIVER ID OR USERNAME'
                                             : _roleTab == 'PETROL_BUNK'
                                                 ? 'PETROL BUNK STATION USERNAME'
-                                                : 'USERNAME OR OFFICIAL EMAIL',
+                                                : _roleTab == 'STUDENT'
+                                                    ? 'STUDENT USERNAME OR EMAIL'
+                                                    : 'USERNAME OR OFFICIAL EMAIL',
                                         style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w800,
@@ -305,7 +317,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                               ? 'e.g. driver_rajesh, driver1'
                                               : _roleTab == 'PETROL_BUNK'
                                                   ? 'e.g. bunk_ioc_test'
-                                                  : 'admin or admin@college.edu',
+                                                  : _roleTab == 'STUDENT'
+                                                      ? 'e.g. student_demo or student@gmu.ac.in'
+                                                      : 'admin or admin@college.edu',
                                         ),
                                       ),
                                       const SizedBox(height: 14),
@@ -372,7 +386,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                                       ? 'Sign In to Driver Portal'
                                                       : _roleTab == 'PETROL_BUNK'
                                                           ? 'Sign In to Bunk Portal'
-                                                          : 'Sign In to Admin Dashboard',
+                                                          : _roleTab == 'STUDENT'
+                                                              ? 'Sign In to Student Portal'
+                                                              : 'Sign In to Admin Dashboard',
                                                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                                                 ),
                                         ),
@@ -423,7 +439,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                   OutlinedButton(
                                                     onPressed: () async {
                                                       await ApiClient.setServerUrl('');
-                                                      _serverCtrl.text = ApiClient.defaultHotspotUrl;
+                                                      _serverCtrl.text = ApiClient.getServerUrl();
                                                       setState(() => _serverTestStatus = null);
                                                     },
                                                     child: const Text('Reset', style: TextStyle(fontSize: 12)),
@@ -504,6 +520,9 @@ class _LoginScreenState extends State<LoginScreen> {
     } else if (_roleTab == 'PETROL_BUNK') {
       label = 'Autofill Bunk';
       targetId = 'bunk_ioc_test';
+    } else if (_roleTab == 'STUDENT') {
+      label = 'Autofill Student';
+      targetId = 'student_demo';
     }
     final active = _identifierCtrl.text.trim() == targetId;
 

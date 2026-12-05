@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'screens/admin_dashboard_screen.dart';
 import 'screens/audit_logs_screen.dart';
@@ -7,12 +7,17 @@ import 'screens/bunk_dashboard_screen.dart';
 import 'screens/bunk_scanned_bills_screen.dart';
 import 'screens/driver_dashboard_screen.dart';
 import 'screens/driver_qr_code_screen.dart';
+import 'screens/driver_route_timeline_screen.dart';
 import 'screens/driver_ticket_history_screen.dart';
 import 'screens/fleet_management_screen.dart';
 import 'screens/fuel_tickets_screen.dart';
 import 'screens/initial_setup_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/raise_fuel_ticket_screen.dart';
+import 'screens/schedule_management_screen.dart';
+import 'screens/student_bus_schedule_screen.dart';
+import 'screens/student_home_screen.dart';
+import 'screens/student_route_timeline_screen.dart';
 import 'screens/user_management_screen.dart';
 import 'services/auth_provider.dart';
 import 'theme/gmu_theme.dart';
@@ -127,9 +132,33 @@ class _RootRouterState extends State<_RootRouter> {
         ..add('/');
     }
 
-    // Admin, Driver & Petrol Bunk share the GM University Maroon Sidebar/Header Shell
+    // Admin, Driver, Petrol Bunk & Student share the GM University Maroon Sidebar/Header Shell
     Widget body;
-    if (auth.isBunk) {
+    if (auth.isStudent) {
+      if (_currentRoute.startsWith('/student-timeline/bus-')) {
+        final busId = int.tryParse(_currentRoute.replaceFirst('/student-timeline/bus-', '')) ?? 0;
+        body = StudentRouteTimelineScreen(
+          scheduleId: 0,
+          busId: busId,
+          onBack: _goBack,
+        );
+      } else if (_currentRoute.startsWith('/student-timeline/')) {
+        final schedId = int.tryParse(_currentRoute.replaceFirst('/student-timeline/', '')) ?? 0;
+        body = StudentRouteTimelineScreen(
+          scheduleId: schedId,
+          onBack: _goBack,
+        );
+      } else if (_currentRoute == '/bus-route') {
+        body = StudentBusScheduleScreen(
+          onBack: _goBack,
+          onOpenRouteTimeline: (key) => _navigate('/student-timeline/$key'),
+        );
+      } else {
+        body = StudentHomeScreen(
+          onOpenBusRoute: () => _navigate('/bus-route'),
+        );
+      }
+    } else if (auth.isBunk) {
       switch (_currentRoute) {
         case '/bunk-bills':
           body = BunkScannedBillsScreen(onBack: _goBack);
@@ -162,6 +191,9 @@ class _RootRouterState extends State<_RootRouter> {
             onGoRaiseTicket: () => _navigate('/raise-ticket'),
           );
           break;
+        case '/driver-route':
+          body = DriverRouteTimelineScreen(onBack: _goBack);
+          break;
         case '/':
         default:
           body = const DriverDashboardScreen();
@@ -174,6 +206,9 @@ class _RootRouterState extends State<_RootRouter> {
           break;
         case '/fleet':
           body = FleetManagementScreen(onBack: _goBack);
+          break;
+        case '/schedules':
+          body = ScheduleManagementScreen(onBack: _goBack);
           break;
         case '/users':
           body = UserManagementScreen(onBack: _goBack);

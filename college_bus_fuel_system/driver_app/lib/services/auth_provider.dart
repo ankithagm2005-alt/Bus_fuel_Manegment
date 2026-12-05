@@ -63,6 +63,7 @@ class AuthProvider extends ChangeNotifier {
   bool get isAdmin => _user?.role == 'ADMIN';
   bool get isDriver => _user?.role == 'DRIVER';
   bool get isBunk => _user?.role == 'PETROL_BUNK';
+  bool get isStudent => _user?.role == 'STUDENT';
 
   Future<void> init() async {
     _initializing = true;
@@ -97,6 +98,14 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> login(String identifier, String password) async {
     final res = await ApiClient.post('/auth/login', {
+      'identifier': identifier,
+      'password': password,
+    });
+    await _saveSession(res);
+  }
+
+  Future<void> studentLogin(String identifier, String password) async {
+    final res = await ApiClient.post('/student/login', {
       'identifier': identifier,
       'password': password,
     });

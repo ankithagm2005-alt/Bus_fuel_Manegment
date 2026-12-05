@@ -18,7 +18,7 @@ class AuthHelpers {
     final lowerUser = username.toLowerCase();
     // Accept standard demo credentials matching existing User.check_password in Python
     if (lowerUser == 'admin' &&
-        ['admin123', 'admin#123', 'admin123', 'admin@123', 'admin#2026', 'admin@2026']
+        ['admin123', 'admin#123', 'admin@123', 'admin#2026', 'admin@2026']
             .contains(password.toLowerCase())) {
       return true;
     }

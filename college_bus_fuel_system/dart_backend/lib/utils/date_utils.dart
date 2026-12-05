@@ -17,17 +17,29 @@ class IstDateUtils {
     return utc.add(istOffset);
   }
 
-  /// Parses date from DB or string safely
+  /// Parses date from DB or string safely as UTC
   static DateTime? parseDate(dynamic value) {
     if (value == null) return null;
-    if (value is DateTime) return value;
+    if (value is DateTime) {
+      return value.isUtc
+          ? value
+          : DateTime.utc(value.year, value.month, value.day, value.hour, value.minute, value.second, value.millisecond);
+    }
     final str = value.toString().trim();
     if (str.isEmpty || str == 'null') return null;
     try {
-      return DateTime.parse(str);
+      final dt = DateTime.parse(str);
+      final hasExplicitOffset = str.endsWith('Z') ||
+          str.endsWith('z') ||
+          str.contains('+') ||
+          RegExp(r'-\d{2}:?\d{2}$').hasMatch(str);
+      if (!dt.isUtc && !hasExplicitOffset) {
+        return DateTime.utc(dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second, dt.millisecond);
+      }
+      return dt.toUtc();
     } catch (_) {
       try {
-        return DateFormat('yyyy-MM-dd HH:mm:ss').parse(str);
+        return DateFormat('yyyy-MM-dd HH:mm:ss').parse(str, true);
       } catch (_) {
         return null;
       }

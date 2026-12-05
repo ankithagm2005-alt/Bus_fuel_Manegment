@@ -30,7 +30,12 @@ Router authRoutes() {
     }
 
     final body = await request.readAsString();
-    final data = jsonDecode(body) as Map<String, dynamic>;
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(body) as Map<String, dynamic>;
+    } catch (_) {
+      return errorResponse('Malformed JSON body.', statusCode: 400);
+    }
     final username = data['username']?.toString().trim() ?? '';
     final email = data['email']?.toString().trim().toLowerCase() ?? '';
     final password = data['password']?.toString() ?? '';
@@ -127,6 +132,12 @@ Router authRoutes() {
         statusCode: 403,
       );
     }
+    if (userModel.role == 'STUDENT') {
+      return errorResponse(
+        'Student accounts must sign in through the dedicated Student Login tab.',
+        statusCode: 403,
+      );
+    }
 
     final passwordHash = userRow['password_hash']?.toString();
 
@@ -198,7 +209,12 @@ Router authRoutes() {
     }
 
     final body = await request.readAsString();
-    final data = jsonDecode(body) as Map<String, dynamic>;
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(body) as Map<String, dynamic>;
+    } catch (_) {
+      return errorResponse('Malformed JSON body.', statusCode: 400);
+    }
     final currentPassword = data['current_password']?.toString() ?? '';
     final newPassword = data['new_password']?.toString() ?? '';
 
@@ -212,6 +228,12 @@ Router authRoutes() {
     if (userModel.role == 'VC') {
       return errorResponse(
         'The Vice-Chancellor (VC) role has been decommissioned. Administrative and approval actions are managed by Administrator accounts.',
+        statusCode: 403,
+      );
+    }
+    if (userModel.role == 'STUDENT') {
+      return errorResponse(
+        'Student accounts must sign in through the dedicated Student Login tab.',
         statusCode: 403,
       );
     }

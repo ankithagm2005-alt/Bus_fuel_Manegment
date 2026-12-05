@@ -40,8 +40,38 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final ScrollController _scrollCtrl = ScrollController();
 
-  List<NavSectionDef> _sectionsFor({required bool isDriver, required bool isBunk}) {
+  @override
+  void didUpdateWidget(covariant AppShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentRoute != widget.currentRoute && _scrollCtrl.hasClients) {
+      _scrollCtrl.jumpTo(0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  List<NavSectionDef> _sectionsFor({
+    required bool isDriver,
+    required bool isBunk,
+    required bool isStudent,
+  }) {
+    if (isStudent) {
+      return const [
+        NavSectionDef(
+          title: 'STUDENT PORTAL',
+          items: [
+            NavItemDef(route: '/', label: 'Home', icon: Icons.home_outlined),
+            NavItemDef(route: '/bus-route', label: 'Bus Route', icon: Icons.route_outlined),
+          ],
+        ),
+      ];
+    }
     if (isDriver) {
       return const [
         NavSectionDef(
@@ -51,6 +81,7 @@ class _AppShellState extends State<AppShell> {
             NavItemDef(route: '/raise-ticket', label: 'Raise Fuel Ticket', icon: Icons.confirmation_number_outlined),
             NavItemDef(route: '/ticket-history', label: 'My Fuel Ticket History', icon: Icons.history_outlined),
             NavItemDef(route: '/my-qr', label: 'My QR Code', icon: Icons.qr_code_2),
+            NavItemDef(route: '/driver-route', label: 'Assigned Bus Route', icon: Icons.route_outlined),
           ],
         ),
       ];
@@ -84,6 +115,7 @@ class _AppShellState extends State<AppShell> {
         title: 'FLEET & ACCOUNTS',
         items: [
           NavItemDef(route: '/fleet', label: 'Fleet Management', icon: Icons.directions_bus_outlined),
+          NavItemDef(route: '/schedules', label: 'Bus Schedules', icon: Icons.schedule_outlined),
           NavItemDef(route: '/users', label: 'User Accounts', icon: Icons.manage_accounts_outlined),
         ],
       ),
@@ -102,13 +134,15 @@ class _AppShellState extends State<AppShell> {
     final user = auth.user;
     final isDriver = auth.isDriver;
     final isBunk = auth.isBunk;
+    final isStudent = auth.isStudent;
+    final showSidebar = !isStudent;
     final isDesktop = MediaQuery.of(context).size.width >= 768;
-    final sections = _sectionsFor(isDriver: isDriver, isBunk: isBunk);
+    final sections = _sectionsFor(isDriver: isDriver, isBunk: isBunk, isStudent: isStudent);
 
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: GmuColors.slate50,
-      drawer: isDesktop
+      drawer: (isDesktop || !showSidebar)
           ? null
           : Drawer(
               backgroundColor: GmuColors.maroonDark,
@@ -147,23 +181,26 @@ class _AppShellState extends State<AppShell> {
         children: [
           // Top GM University Maroon Header
           Container(
-            height: 64,
             decoration: const BoxDecoration(
               color: GmuColors.maroon,
               border: Border(bottom: BorderSide(color: GmuColors.maroonDeep)),
               boxShadow: [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))],
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
+            child: SafeArea(
+              bottom: false,
+              child: Container(
+                height: 64,
+                padding: EdgeInsets.symmetric(horizontal: isDesktop ? 16 : 8),
+                child: Row(
               children: [
-                if (!isDesktop)
+                if (!isDesktop && showSidebar)
                   IconButton(
                     onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                     icon: const Icon(Icons.menu, color: GmuColors.gold),
                     tooltip: 'Toggle Navigation Drawer',
                   ),
-                Image.asset('assets/images/gmu_emblem.png', height: isDesktop ? 44 : 34),
-                const SizedBox(width: 12),
+                Image.asset('assets/images/gmu_emblem.png', height: isDesktop ? 44 : 32),
+                SizedBox(width: isDesktop ? 12 : 8),
                 Expanded(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -172,15 +209,19 @@ class _AppShellState extends State<AppShell> {
                       Row(
                         children: [
                           Flexible(
-                            child: Text(
-                              'GM UNIVERSITY',
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: GmuColors.gold,
-                                fontSize: isDesktop ? 18 : 14,
-                                fontWeight: FontWeight.w800,
-                                fontFamily: 'serif',
-                                letterSpacing: 1.0,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'GM UNIVERSITY',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  color: GmuColors.gold,
+                                  fontSize: isDesktop ? 18 : 13.5,
+                                  fontWeight: FontWeight.w800,
+                                  fontFamily: 'serif',
+                                  letterSpacing: isDesktop ? 1.0 : 0.4,
+                                ),
                               ),
                             ),
                           ),
@@ -196,7 +237,9 @@ class _AppShellState extends State<AppShell> {
                               child: Text(
                                 isDriver
                                     ? 'DRIVER PORTAL'
-                                    : (isBunk ? 'FUEL STATION PORTAL' : 'FLEET PORTAL'),
+                                    : (isBunk
+                                        ? 'FUEL STATION PORTAL'
+                                        : (isStudent ? 'STUDENT PORTAL' : 'FLEET PORTAL')),
                                 style: const TextStyle(
                                   fontSize: 9,
                                   fontWeight: FontWeight.w800,
@@ -222,7 +265,7 @@ class _AppShellState extends State<AppShell> {
                 ),
                 if (user != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    padding: EdgeInsets.symmetric(horizontal: isDesktop ? 10 : 7, vertical: 6),
                     decoration: BoxDecoration(
                       color: GmuColors.maroonDeep.withValues(alpha: 0.75),
                       borderRadius: BorderRadius.circular(8),
@@ -231,14 +274,14 @@ class _AppShellState extends State<AppShell> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.person_outline, size: 15, color: GmuColors.goldMuted),
-                        const SizedBox(width: 6),
+                        const Icon(Icons.person_outline, size: 14, color: GmuColors.goldMuted),
+                        const SizedBox(width: 5),
                         ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: isDesktop ? 150 : 90),
+                          constraints: BoxConstraints(maxWidth: isDesktop ? 150 : 62),
                           child: Text(
                             user.fullName.isNotEmpty ? user.fullName : user.username,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: GmuColors.gold),
+                            style: TextStyle(fontSize: isDesktop ? 12 : 11, fontWeight: FontWeight.w600, color: GmuColors.gold),
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -261,16 +304,49 @@ class _AppShellState extends State<AppShell> {
                       ],
                     ),
                   ),
-              ],
+                if (!showSidebar && user != null) ...[
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: 'Sign Out',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () async => await auth.logout(),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: isDesktop ? 10 : 8, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: GmuColors.maroonDeep.withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: GmuColors.goldMuted.withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.logout, size: 15, color: Color(0xFFFDA4AF)),
+                            if (isDesktop) ...[
+                              const SizedBox(width: 5),
+                              const Text(
+                                'Sign Out',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFFECDD3)),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                ],
+              ),
             ),
           ),
+        ),
 
           // Main Content + Desktop Persistent Sidebar
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (isDesktop)
+                if (isDesktop && showSidebar)
                   Container(
                     width: 256,
                     decoration: const BoxDecoration(
@@ -282,11 +358,20 @@ class _AppShellState extends State<AppShell> {
                 Expanded(
                   child: Align(
                     alignment: Alignment.topLeft,
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.all(isDesktop ? 24 : 14),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: widget.child,
+                    child: Scrollbar(
+                      controller: _scrollCtrl,
+                      interactive: true,
+                      child: SingleChildScrollView(
+                        controller: _scrollCtrl,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.all(isDesktop ? 24 : 14),
+                        child: SafeArea(
+                          top: false,
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: widget.child,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -364,7 +449,7 @@ class _AppShellState extends State<AppShell> {
 
   bool _isRouteActive(String route) {
     if (route == '/') return widget.currentRoute == '/';
-    if (route == '/requests' && widget.currentRoute.startsWith('/requests/')) return true;
+    if (route == '/bus-route' && widget.currentRoute.startsWith('/student-timeline/')) return true;
     return widget.currentRoute == route;
   }
 }

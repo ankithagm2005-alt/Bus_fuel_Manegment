@@ -109,7 +109,28 @@ class TicketModel {
     );
   }
 
+  DateTime? get effectiveQrExpiresAt {
+    final explicit = IstDateUtils.parseDate(qrExpiresAt);
+    if (explicit != null) return explicit;
+    if (status.toUpperCase() == 'APPROVED' && (qrToken ?? '').trim().isNotEmpty) {
+      final base = IstDateUtils.parseDate(reviewedAt) ?? IstDateUtils.parseDate(createdAt);
+      return base?.add(const Duration(hours: 48));
+    }
+    return null;
+  }
+
+  bool get isExpired {
+    if (status.toUpperCase() != 'APPROVED') return false;
+    if (dispenseStatus.toUpperCase() == 'DISPENSED') return false;
+    final exp = effectiveQrExpiresAt;
+    if (exp == null) return false;
+    return !IstDateUtils.nowUtc().isBefore(exp);
+  }
+
   Map<String, dynamic> toDict() {
+    final exp = effectiveQrExpiresAt;
+    final expired = isExpired;
+    final isProcessed = isScanned || dispenseStatus.toUpperCase() == 'DISPENSED' || status.toUpperCase() == 'BILL_SUBMITTED';
     return {
       'id': id,
       'ticket_number': ticketNumber,
@@ -131,9 +152,10 @@ class TicketModel {
       'reviewed_at': IstDateUtils.formatIsoUtc(reviewedAt),
       'reviewed_at_ist': IstDateUtils.formatIstDateTime(reviewedAt),
       'rejection_reason': rejectionReason,
-      'qr_token': qrToken,
-      'qr_expires_at': IstDateUtils.formatIsoUtc(qrExpiresAt),
-      'qr_expires_at_ist': IstDateUtils.formatIstDateTime(qrExpiresAt),
+      'qr_token': (isProcessed || expired) ? null : qrToken,
+      'is_expired': expired,
+      'qr_expires_at': IstDateUtils.formatIsoUtc(exp),
+      'qr_expires_at_ist': IstDateUtils.formatIstDateTime(exp),
       'bunk_user_id': bunkUserId,
       'bunk_name': bunkName,
       'is_scanned': isScanned,

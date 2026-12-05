@@ -60,8 +60,9 @@ Router driverRoutes() {
 
   // GET /api/drivers/<id>/records
   router.get('/<id|[0-9]+>/records', (Request request, String id) async {
-    final user = getCurrentUser(request);
-    if (user == null) return errorResponse('Unauthorized', statusCode: 401);
+    final authErr = checkRole(request, ['ADMIN', 'DRIVER']);
+    if (authErr != null) return authErr;
+    final user = getCurrentUser(request)!;
 
     final driverId = int.tryParse(id) ?? 0;
     if (user.role == 'DRIVER' && user.id != driverId) {

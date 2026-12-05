@@ -23,17 +23,37 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  static const String defaultHotspotUrl = 'http://10.0.2.2:5000';
+  static const String defaultEmulatorUrl = 'http://10.0.2.2:5000';
+  static const String defaultHotspotUrl = 'http://10.212.228.37:5000';
   static const String _tokenKey = 'college_fuel_token';
   static const String _serverUrlKey = 'gmu_server_url';
 
   static String? _cachedToken;
   static String _customServerUrl = '';
+  static bool _isAndroidEmulator = false;
 
   static Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _cachedToken = prefs.getString(_tokenKey);
     _customServerUrl = prefs.getString(_serverUrlKey) ?? '';
+    _isAndroidEmulator = await _detectAndroidEmulator();
+  }
+
+  /// Detects QEMU Android emulator networking (10.0.2.x) so physical phones
+  /// default to the laptop Wi-Fi IP while emulators preserve 10.0.2.2.
+  static Future<bool> _detectAndroidEmulator() async {
+    if (kIsWeb || !Platform.isAndroid) return false;
+    try {
+      final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
+      for (final iface in interfaces) {
+        for (final addr in iface.addresses) {
+          if (addr.address.startsWith('10.0.2.')) {
+            return true;
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
   }
 
   static String getServerUrl() {
@@ -41,7 +61,7 @@ class ApiClient {
       return _customServerUrl.replaceAll(RegExp(r'/+$'), '');
     }
     if (!kIsWeb && Platform.isAndroid) {
-      return 'http://10.0.2.2:5000';
+      return _isAndroidEmulator ? defaultEmulatorUrl : defaultHotspotUrl;
     }
     return 'http://127.0.0.1:5000';
   }

@@ -136,7 +136,9 @@ Router fuelRoutes() {
 
     final fuelLitres = double.tryParse(data['fuel_litres']?.toString() ?? '0') ?? 0.0;
     final ratePerLitre = double.tryParse(data['rate_per_litre']?.toString() ?? '0') ?? 0.0;
-    final totalCost = double.tryParse(data['total_cost']?.toString() ?? '0') ?? (fuelLitres * ratePerLitre);
+    final totalCost = data['total_cost'] != null
+        ? (double.tryParse(data['total_cost'].toString()) ?? (fuelLitres * ratePerLitre))
+        : (fuelLitres * ratePerLitre);
     final odometerReading = double.tryParse(data['odometer_reading']?.toString() ?? '0') ?? 0.0;
     final fuelStationName = (data['fuel_station_name']?.toString() ?? 'IOC DEALERS, DSS FUEL SOUK').trim();
     final fuelType = (data['fuel_type']?.toString() ?? bus['fuel_type']?.toString() ?? 'DIESEL').trim().toUpperCase();
@@ -217,8 +219,9 @@ Router fuelRoutes() {
 
   // GET /api/fuel/records
   router.get('/records', (Request request) async {
-    final user = getCurrentUser(request);
-    if (user == null) return errorResponse('Unauthorized', statusCode: 401);
+    final authErr = checkRole(request, ['ADMIN', 'DRIVER']);
+    if (authErr != null) return authErr;
+    final user = getCurrentUser(request)!;
 
     String whereClause = '1=1';
     final params = <String, dynamic>{};
@@ -242,7 +245,11 @@ Router fuelRoutes() {
 
     final statusParam = request.url.queryParameters['status'];
     if (statusParam != null && statusParam.trim().isNotEmpty) {
-      final statuses = statusParam.split(',').map((s) => s.trim().toUpperCase()).where((s) => s.isNotEmpty).toList();
+      final statuses = statusParam
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .where((s) => RegExp(r'^[A-Z0-9_]+$').hasMatch(s))
+          .toList();
       if (statuses.length == 1) {
         whereClause += ' AND r.status = :st';
         params['st'] = statuses.first;
@@ -265,8 +272,9 @@ Router fuelRoutes() {
 
   // GET /api/fuel/records/<id>
   router.get('/records/<id|[0-9]+>', (Request request, String id) async {
-    final user = getCurrentUser(request);
-    if (user == null) return errorResponse('Unauthorized', statusCode: 401);
+    final authErr = checkRole(request, ['ADMIN', 'DRIVER']);
+    if (authErr != null) return authErr;
+    final user = getCurrentUser(request)!;
 
     final row = await DB.queryOne('$_fuelBaseQuery WHERE r.id = :id', {'id': int.tryParse(id) ?? 0});
     if (row == null) {
@@ -303,7 +311,12 @@ Router fuelRoutes() {
     }
 
     final body = await request.readAsString();
-    final data = jsonDecode(body) as Map<String, dynamic>;
+    Map<String, dynamic> data;
+    try {
+      data = jsonDecode(body) as Map<String, dynamic>;
+    } catch (_) {
+      return errorResponse('Malformed JSON body.', statusCode: 400);
+    }
 
     final updates = <String, dynamic>{};
     if (data.containsKey('fuel_litres')) {

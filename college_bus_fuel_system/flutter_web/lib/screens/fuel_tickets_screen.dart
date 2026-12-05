@@ -315,6 +315,7 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                           DataColumn(label: Text('DISPENSE')),
                           DataColumn(label: Text('STATUS')),
                           DataColumn(label: Text('RAISED AT')),
+                          DataColumn(label: Text('SCAN STATUS')),
                           DataColumn(label: Text('ACTIONS'), numeric: true),
                         ],
                         rows: filtered.map((t) {
@@ -339,52 +340,47 @@ class _FuelTicketsScreenState extends State<FuelTicketsScreen> {
                               DataCell(StatusBadge(status: t['status']?.toString() ?? 'PENDING', ticketMode: true)),
                               DataCell(Text(IstFormatter.formatDateTimeIST(t['created_at']), style: const TextStyle(fontSize: 11.5, color: GmuColors.slate600))),
                               DataCell(
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    Tooltip(
-                                      message: 'Updated automatically when Fuel Station scans QR code',
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                        decoration: BoxDecoration(
-                                          color: isScanned ? GmuColors.emerald50 : GmuColors.slate100,
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: isScanned ? GmuColors.emerald200 : GmuColors.slate200),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              isScanned ? Icons.qr_code_2 : Icons.qr_code_2_outlined,
-                                              size: 13,
-                                              color: isScanned ? GmuColors.emerald700 : GmuColors.slate500,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                              isScanned ? 'Scanned' : 'Not Scanned',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: isScanned ? GmuColors.emerald700 : GmuColors.slate500,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+                                Tooltip(
+                                  message: 'Updated automatically when Fuel Station scans QR code',
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: isScanned ? GmuColors.emerald50 : GmuColors.slate100,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(color: isScanned ? GmuColors.emerald200 : GmuColors.slate200),
                                     ),
-                                    const SizedBox(width: 6),
-                                    OutlinedButton.icon(
-                                      onPressed: () => _showTicketDetail(t),
-                                      style: OutlinedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                        minimumSize: const Size(0, 30),
-                                        side: const BorderSide(color: GmuColors.slate200),
-                                      ),
-                                      icon: const Icon(Icons.visibility_outlined, size: 14, color: GmuColors.slate700),
-                                      label: const Text('View', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          isScanned ? Icons.qr_code_2 : Icons.qr_code_2_outlined,
+                                          size: 13,
+                                          color: isScanned ? GmuColors.emerald700 : GmuColors.slate500,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          isScanned ? 'Scanned' : 'Not Scanned',
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: isScanned ? GmuColors.emerald700 : GmuColors.slate500,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
+                                ),
+                              ),
+                              DataCell(
+                                OutlinedButton.icon(
+                                  onPressed: () => _showTicketDetail(t),
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                    minimumSize: const Size(0, 30),
+                                    side: const BorderSide(color: GmuColors.slate200),
+                                  ),
+                                  icon: const Icon(Icons.visibility_outlined, size: 14, color: GmuColors.slate700),
+                                  label: const Text('View', style: TextStyle(fontSize: 11.5, color: GmuColors.slate700, fontWeight: FontWeight.w600)),
                                 ),
                               ),
                             ],

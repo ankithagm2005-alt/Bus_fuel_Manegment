@@ -12,6 +12,7 @@ class BusModel {
   final String status;
   final int? assignedDriverId;
   final String? assignedDriverName;
+  final int? routeId;
   final String? busRoute;
   final dynamic createdAt;
   final dynamic updatedAt;
@@ -27,6 +28,7 @@ class BusModel {
     required this.status,
     this.assignedDriverId,
     this.assignedDriverName,
+    this.routeId,
     this.busRoute,
     this.createdAt,
     this.updatedAt,
@@ -44,6 +46,7 @@ class BusModel {
       status: m['status']?.toString() ?? 'ACTIVE',
       assignedDriverId: m['assigned_driver_id'] != null ? int.tryParse(m['assigned_driver_id'].toString()) : null,
       assignedDriverName: m['assigned_driver_name']?.toString(),
+      routeId: m['route_id'] != null ? int.tryParse(m['route_id'].toString()) : null,
       busRoute: BusRouteCatalog.normalizeRoute(m['bus_route']?.toString()) ?? m['bus_route']?.toString(),
       createdAt: m['created_at'],
       updatedAt: m['updated_at'],
@@ -62,6 +65,7 @@ class BusModel {
       'status': status,
       'assigned_driver_id': assignedDriverId,
       'assigned_driver_name': assignedDriverName,
+      'route_id': routeId,
       'bus_route': busRoute,
       'bus_route_stops': BusRouteCatalog.stopsFor(busRoute),
       'created_at': IstDateUtils.formatIsoUtc(createdAt),

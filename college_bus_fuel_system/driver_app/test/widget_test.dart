@@ -26,5 +26,14 @@ void main() {
     expect(user.id, 2);
     expect(user.username, 'driver_rajesh');
     expect(user.role, 'DRIVER');
+
+    final student = AuthUser.fromJson({
+      'id': 9,
+      'username': 'student_demo',
+      'email': 'student@gmu.ac.in',
+      'full_name': 'Aarav Sharma (Student)',
+      'role': 'STUDENT',
+    });
+    expect(student.role, 'STUDENT');
   });
 }

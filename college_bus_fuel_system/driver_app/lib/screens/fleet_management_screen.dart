@@ -18,6 +18,7 @@ class FleetManagementScreen extends StatefulWidget {
 class _FleetManagementScreenState extends State<FleetManagementScreen> {
   List<Map<String, dynamic>> _buses = [];
   List<Map<String, dynamic>> _drivers = [];
+  List<Map<String, dynamic>> _routesCatalog = [];
   bool _loading = true;
   String _errorMsg = '';
   String _successMsg = '';
@@ -31,12 +32,16 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
   Future<void> _fetchData() async {
     setState(() => _loading = true);
     try {
-      final res = await ApiClient.get('/buses');
-      final usrRes = await ApiClient.get('/users', params: {'role': 'DRIVER'});
+      final results = await Future.wait([
+        ApiClient.get('/buses'),
+        ApiClient.get('/users', params: {'role': 'DRIVER'}),
+        ApiClient.get('/buses/routes').catchError((_) => <String, dynamic>{'routes': []}),
+      ]);
       if (mounted) {
         setState(() {
-          _buses = (res['buses'] as List?)?.cast<Map<String, dynamic>>() ?? [];
-          _drivers = (usrRes['users'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+          _buses = (results[0]['buses'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+          _drivers = (results[1]['users'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+          _routesCatalog = (results[2]['routes'] as List?)?.cast<Map<String, dynamic>>() ?? [];
         });
       }
     } catch (_) {
@@ -44,6 +49,94 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  List<Map<String, dynamic>> _stopsForRouteName(String? routeName) {
+    if (routeName == null || routeName.trim().isEmpty) return [];
+    final norm = BusRouteCatalog.normalizeRoute(routeName) ?? routeName.trim();
+    for (final r in _routesCatalog) {
+      if ((r['route_name']?.toString().trim() ?? '').toLowerCase() == norm.toLowerCase()) {
+        return (r['stops'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+      }
+    }
+    final fallback = BusRouteCatalog.stopsFor(norm);
+    if (fallback == null) return [];
+    final parts = fallback.split('→').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    return [
+      for (var i = 0; i < parts.length; i++)
+        {'stop_order': i + 1, 'stop_name': parts[i]},
+    ];
+  }
+
+  Future<void> _showRouteStopsDialog(String busNumber, String routeName) async {
+    final stops = _stopsForRouteName(routeName);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          '$busNumber • Assigned Route Stops',
+          style: const TextStyle(fontFamily: 'serif', fontWeight: FontWeight.bold, fontSize: 17),
+        ),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  routeName,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: GmuColors.maroon),
+                ),
+                const SizedBox(height: 12),
+                for (var i = 0; i < stops.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 24,
+                          height: 24,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: i == 0
+                                ? GmuColors.emerald600
+                                : (i == stops.length - 1 ? GmuColors.maroon : GmuColors.slate100),
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${stops[i]['stop_order'] ?? i + 1}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: (i == 0 || i == stops.length - 1) ? Colors.white : GmuColors.slate700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            stops[i]['stop_name']?.toString() ?? '',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: (i == 0 || i == stops.length - 1) ? FontWeight.w700 : FontWeight.w500,
+                              color: GmuColors.slate900,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ],
+      ),
+    );
   }
 
   Future<void> _openBusDialog([Map<String, dynamic>? bus]) async {
@@ -67,6 +160,7 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
           content: SizedBox(
             width: 480,
             child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 10),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -124,6 +218,7 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
                     initialValue: selectedRoute,
                     isExpanded: true,
                     itemHeight: null,
+                    menuMaxHeight: 420,
                     decoration: const InputDecoration(
                       labelText: 'Select Bus Route',
                       hintText: 'Select Bus Route',
@@ -159,6 +254,34 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
                     }).toList(),
                     onChanged: (v) => setLocal(() => selectedRoute = v),
                   ),
+                  if (selectedRoute != null && selectedRoute!.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: GmuColors.slate50,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: GmuColors.slate200),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'ORDERED STOPS (${_stopsForRouteName(selectedRoute).length})',
+                            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: GmuColors.slate500),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _stopsForRouteName(selectedRoute)
+                                .map((s) => '${s['stop_order']}. ${s['stop_name']}')
+                                .join('  →  '),
+                            style: const TextStyle(fontSize: 11.5, color: GmuColors.slate700, height: 1.4),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -322,7 +445,32 @@ class _FleetManagementScreenState extends State<FleetManagementScreen> {
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        Text(routeName, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GmuColors.maroon)),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                routeName,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: GmuColors.maroon),
+                                              ),
+                                            ),
+                                            InkWell(
+                                              onTap: () => _showRouteStopsDialog(b['bus_number']?.toString() ?? 'Bus', routeName),
+                                              child: Padding(
+                                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                                child: Text(
+                                                  'View Stops (${_stopsForRouteName(routeName).length})',
+                                                  style: const TextStyle(
+                                                    fontSize: 10.5,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: GmuColors.maroon,
+                                                    decoration: TextDecoration.underline,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                         if (routeStops != null)
                                           Text(
                                             routeStops,

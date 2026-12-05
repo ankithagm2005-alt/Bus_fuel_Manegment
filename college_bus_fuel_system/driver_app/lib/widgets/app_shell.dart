@@ -56,18 +56,22 @@ class _AppShellState extends State<AppShell> {
     super.dispose();
   }
 
-  void _scrollBy(double delta) {
-    if (!_scrollCtrl.hasClients) return;
-    final pos = _scrollCtrl.position;
-    final target = (pos.pixels + delta).clamp(0.0, pos.maxScrollExtent);
-    _scrollCtrl.animateTo(
-      target,
-      duration: const Duration(milliseconds: 260),
-      curve: Curves.easeOut,
-    );
-  }
-
-  List<NavSectionDef> _sectionsFor({required bool isDriver, required bool isBunk}) {
+  List<NavSectionDef> _sectionsFor({
+    required bool isDriver,
+    required bool isBunk,
+    required bool isStudent,
+  }) {
+    if (isStudent) {
+      return const [
+        NavSectionDef(
+          title: 'STUDENT PORTAL',
+          items: [
+            NavItemDef(route: '/', label: 'Home', icon: Icons.home_outlined),
+            NavItemDef(route: '/bus-route', label: 'Bus Route', icon: Icons.route_outlined),
+          ],
+        ),
+      ];
+    }
     if (isDriver) {
       return const [
         NavSectionDef(
@@ -77,6 +81,7 @@ class _AppShellState extends State<AppShell> {
             NavItemDef(route: '/raise-ticket', label: 'Raise Fuel Ticket', icon: Icons.confirmation_number_outlined),
             NavItemDef(route: '/ticket-history', label: 'My Fuel Ticket History', icon: Icons.history_outlined),
             NavItemDef(route: '/my-qr', label: 'My QR Code', icon: Icons.qr_code_2),
+            NavItemDef(route: '/driver-route', label: 'Assigned Bus Route', icon: Icons.route_outlined),
           ],
         ),
       ];
@@ -110,6 +115,7 @@ class _AppShellState extends State<AppShell> {
         title: 'FLEET & ACCOUNTS',
         items: [
           NavItemDef(route: '/fleet', label: 'Fleet Management', icon: Icons.directions_bus_outlined),
+          NavItemDef(route: '/schedules', label: 'Bus Schedules', icon: Icons.schedule_outlined),
           NavItemDef(route: '/users', label: 'User Accounts', icon: Icons.manage_accounts_outlined),
         ],
       ),
@@ -128,13 +134,15 @@ class _AppShellState extends State<AppShell> {
     final user = auth.user;
     final isDriver = auth.isDriver;
     final isBunk = auth.isBunk;
+    final isStudent = auth.isStudent;
+    final showSidebar = !isStudent;
     final isDesktop = MediaQuery.of(context).size.width >= 768;
-    final sections = _sectionsFor(isDriver: isDriver, isBunk: isBunk);
+    final sections = _sectionsFor(isDriver: isDriver, isBunk: isBunk, isStudent: isStudent);
 
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: GmuColors.slate50,
-      drawer: isDesktop
+      drawer: (isDesktop || !showSidebar)
           ? null
           : Drawer(
               backgroundColor: GmuColors.maroonDark,
@@ -185,7 +193,7 @@ class _AppShellState extends State<AppShell> {
                 padding: EdgeInsets.symmetric(horizontal: isDesktop ? 16 : 8),
                 child: Row(
               children: [
-                if (!isDesktop)
+                if (!isDesktop && showSidebar)
                   IconButton(
                     onPressed: () => _scaffoldKey.currentState?.openDrawer(),
                     icon: const Icon(Icons.menu, color: GmuColors.gold),
@@ -229,7 +237,9 @@ class _AppShellState extends State<AppShell> {
                               child: Text(
                                 isDriver
                                     ? 'DRIVER PORTAL'
-                                    : (isBunk ? 'FUEL STATION PORTAL' : 'FLEET PORTAL'),
+                                    : (isBunk
+                                        ? 'FUEL STATION PORTAL'
+                                        : (isStudent ? 'STUDENT PORTAL' : 'FLEET PORTAL')),
                                 style: const TextStyle(
                                   fontSize: 9,
                                   fontWeight: FontWeight.w800,
@@ -294,6 +304,37 @@ class _AppShellState extends State<AppShell> {
                       ],
                     ),
                   ),
+                if (!showSidebar && user != null) ...[
+                  const SizedBox(width: 8),
+                  Tooltip(
+                    message: 'Sign Out',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () async => await auth.logout(),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(horizontal: isDesktop ? 10 : 8, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: GmuColors.maroonDeep.withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: GmuColors.goldMuted.withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.logout, size: 15, color: Color(0xFFFDA4AF)),
+                            if (isDesktop) ...[
+                              const SizedBox(width: 5),
+                              const Text(
+                                'Sign Out',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFFECDD3)),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 ],
               ),
             ),
@@ -305,7 +346,7 @@ class _AppShellState extends State<AppShell> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (isDesktop)
+                if (isDesktop && showSidebar)
                   Container(
                     width: 256,
                     decoration: const BoxDecoration(
@@ -315,57 +356,24 @@ class _AppShellState extends State<AppShell> {
                     child: _buildSidebarContent(sections, auth, closeDrawer: false),
                   ),
                 Expanded(
-                  child: Stack(
-                    children: [
-                      Align(
-                        alignment: Alignment.topLeft,
-                        child: Scrollbar(
-                          controller: _scrollCtrl,
-                          interactive: true,
-                          child: SingleChildScrollView(
-                            controller: _scrollCtrl,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: EdgeInsets.fromLTRB(
-                              isDesktop ? 24 : 14,
-                              isDesktop ? 24 : 14,
-                              isDesktop ? 24 : 14,
-                              isDesktop ? 24 : 84,
-                            ),
-                            child: SafeArea(
-                              top: false,
-                              child: SizedBox(
-                                width: double.infinity,
-                                child: widget.child,
-                              ),
-                            ),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: Scrollbar(
+                      controller: _scrollCtrl,
+                      interactive: true,
+                      child: SingleChildScrollView(
+                        controller: _scrollCtrl,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.all(isDesktop ? 24 : 14),
+                        child: SafeArea(
+                          top: false,
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: widget.child,
                           ),
                         ),
                       ),
-                      if (!isDesktop)
-                        Positioned(
-                          right: 12,
-                          bottom: 16,
-                          child: SafeArea(
-                            top: false,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _scrollStepButton(
-                                  icon: Icons.keyboard_arrow_up,
-                                  tooltip: 'Scroll Up',
-                                  onTap: () => _scrollBy(-260),
-                                ),
-                                const SizedBox(height: 8),
-                                _scrollStepButton(
-                                  icon: Icons.keyboard_arrow_down,
-                                  tooltip: 'Scroll Down',
-                                  onTap: () => _scrollBy(260),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
+                    ),
                   ),
                 ),
               ],
@@ -441,34 +449,8 @@ class _AppShellState extends State<AppShell> {
 
   bool _isRouteActive(String route) {
     if (route == '/') return widget.currentRoute == '/';
-    if (route == '/requests' && widget.currentRoute.startsWith('/requests/')) return true;
+    if (route == '/bus-route' && widget.currentRoute.startsWith('/student-timeline/')) return true;
     return widget.currentRoute == route;
-  }
-
-  Widget _scrollStepButton({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: GmuColors.maroon.withValues(alpha: 0.92),
-        shape: CircleBorder(
-          side: BorderSide(color: GmuColors.goldMuted.withValues(alpha: 0.7)),
-        ),
-        elevation: 3,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 38,
-            height: 38,
-            child: Icon(icon, color: GmuColors.gold, size: 22),
-          ),
-        ),
-      ),
-    );
   }
 }
 

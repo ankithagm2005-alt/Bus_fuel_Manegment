@@ -33,6 +33,7 @@ college_bus_fuel.db
 code_backup_*
 bills_backup_*
 backup_*
+backups/
 bill_images_manifest_*.json
 
 # User Uploads & Receipts (protect privacy and avoid large binaries)

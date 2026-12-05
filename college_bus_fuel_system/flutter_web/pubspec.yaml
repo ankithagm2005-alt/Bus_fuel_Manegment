@@ -31,6 +31,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/gmu_emblem.png
-    - assets/images/gmu_logo.png
-    - assets/images/gmu_logo_maroon.png
-    - assets/images/gmu_logo.jpg

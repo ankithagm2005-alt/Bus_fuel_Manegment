@@ -25,6 +25,31 @@ LEFT JOIN users bunk ON t.bunk_user_id = bunk.id
 LEFT JOIN bunk_scanned_bills sb ON sb.ticket_id = t.id
 ''';
 
+bool _isActiveQrTicket(TicketModel t, DateTime nowUtc) {
+  if (t.status.toUpperCase() != 'APPROVED') return false;
+  if ((t.qrToken ?? '').trim().isEmpty) return false;
+  if (t.dispenseStatus.toUpperCase() == 'DISPENSED') return false;
+  final expUtc = t.effectiveQrExpiresAt;
+  if (expUtc == null) return true;
+  return nowUtc.isBefore(expUtc);
+}
+
+Future<TicketModel?> _findActiveBlockingTicket(int driverId, {int? excludeTicketId}) async {
+  final rows = await DB.queryRows(
+    '$_ticketBaseQuery WHERE t.driver_id = :did ORDER BY t.created_at DESC, t.id DESC',
+    {'did': driverId},
+  );
+  final nowUtc = IstDateUtils.nowUtc();
+  for (final row in rows) {
+    final t = TicketModel.fromMap(row);
+    if (excludeTicketId != null && t.id == excludeTicketId) continue;
+    if (t.status.toUpperCase() == 'PENDING' || _isActiveQrTicket(t, nowUtc)) {
+      return t;
+    }
+  }
+  return null;
+}
+
 Router ticketRoutes() {
   final router = Router();
 
@@ -33,6 +58,20 @@ Router ticketRoutes() {
     final authErr = checkRole(request, ['DRIVER']);
     if (authErr != null) return authErr;
     final driver = getCurrentUser(request)!;
+
+    final existingActive = await _findActiveBlockingTicket(driver.id);
+    if (existingActive != null) {
+      if (existingActive.status.toUpperCase() == 'APPROVED') {
+        return errorResponse(
+          'You already have an active QR code for Ticket ${existingActive.ticketNumber}. Please use your existing QR code at the petrol bunk until the fuel transaction is completed before raising a new fuel ticket.',
+          statusCode: 409,
+        );
+      }
+      return errorResponse(
+        'You already have a pending fuel ticket (${existingActive.ticketNumber}) awaiting Administrator approval. Only one active fuel ticket is allowed until the current process is completed.',
+        statusCode: 409,
+      );
+    }
 
     final body = await request.readAsString();
     Map<String, dynamic> data = {};
@@ -139,19 +178,24 @@ Router ticketRoutes() {
     if (authErr != null) return authErr;
     final driver = getCurrentUser(request)!;
 
-    final rows = await DB.queryRows('$_ticketBaseQuery WHERE t.driver_id = :did ORDER BY t.created_at DESC', {'did': driver.id});
+    final rows = await DB.queryRows('$_ticketBaseQuery WHERE t.driver_id = :did ORDER BY t.created_at DESC, t.id DESC', {'did': driver.id});
     final all = rows.map((r) => TicketModel.fromMap(r)).toList();
+    final nowUtc = IstDateUtils.nowUtc();
 
-    final approved = all.where((t) => t.status == 'APPROVED').toList();
+    final approved = all.where((t) => _isActiveQrTicket(t, nowUtc)).toList();
     final pending = all.where((t) => t.status == 'PENDING').toList();
     final rejected = all.where((t) => t.status == 'REJECTED').toList();
     final latestRejected = rejected.isNotEmpty ? rejected.first : null;
+    final activeBlocking = approved.isNotEmpty ? approved.first : (pending.isNotEmpty ? pending.first : null);
 
     return jsonResponse({
       'can_submit_bill': approved.isNotEmpty,
+      'can_raise_ticket': activeBlocking == null,
+      'has_active_qr': approved.isNotEmpty,
       'has_approved': approved.isNotEmpty,
       'has_pending': pending.isNotEmpty,
       'has_rejected': rejected.isNotEmpty,
+      'active_ticket': activeBlocking?.toDict(),
       'approved_tickets': approved.map((t) => t.toDict()).toList(),
       'pending_tickets': pending.map((t) => t.toDict()).toList(),
       'latest_rejected': latestRejected?.toDict(),
@@ -161,10 +205,9 @@ Router ticketRoutes() {
 
   // GET /api/tickets
   router.get('/', (Request request) async {
-    final user = getCurrentUser(request);
-    if (user == null) {
-      return errorResponse('Unauthorized', statusCode: 401);
-    }
+    final authErr = checkRole(request, ['ADMIN', 'DRIVER']);
+    if (authErr != null) return authErr;
+    final user = getCurrentUser(request)!;
 
     String whereClause = '1=1';
     final params = <String, dynamic>{};
@@ -187,7 +230,11 @@ Router ticketRoutes() {
 
     final statusParam = request.url.queryParameters['status'];
     if (statusParam != null && statusParam.trim().isNotEmpty) {
-      final statuses = statusParam.split(',').map((s) => s.trim().toUpperCase()).where((s) => s.isNotEmpty).toList();
+      final statuses = statusParam
+          .split(',')
+          .map((s) => s.trim().toUpperCase())
+          .where((s) => RegExp(r'^[A-Z0-9_]+$').hasMatch(s))
+          .toList();
       if (statuses.length == 1) {
         whereClause += ' AND t.status = :st';
         params['st'] = statuses.first;
@@ -204,8 +251,9 @@ Router ticketRoutes() {
 
   // GET /api/tickets/<id>
   router.get('/<id|[0-9]+>', (Request request, String id) async {
-    final user = getCurrentUser(request);
-    if (user == null) return errorResponse('Unauthorized', statusCode: 401);
+    final authErr = checkRole(request, ['ADMIN', 'DRIVER']);
+    if (authErr != null) return authErr;
+    final user = getCurrentUser(request)!;
 
     final row = await DB.queryOne('$_ticketBaseQuery WHERE t.id = :id', {'id': int.tryParse(id) ?? 0});
     if (row == null) {
@@ -243,6 +291,14 @@ Router ticketRoutes() {
     final ticket = TicketModel.fromMap(row);
     if (ticket.status != 'PENDING') {
       return errorResponse('Ticket cannot be approved because its current status is ${ticket.status}.', statusCode: 400);
+    }
+
+    final existingActive = await _findActiveBlockingTicket(ticket.driverId, excludeTicketId: ticketId);
+    if (existingActive != null && existingActive.status.toUpperCase() == 'APPROVED') {
+      return errorResponse(
+        'Driver already has an active QR code (${existingActive.ticketNumber}). It must be scanned and completed at the petrol bunk before another QR code can be generated.',
+        statusCode: 409,
+      );
     }
 
     final now = IstDateUtils.nowUtc();
