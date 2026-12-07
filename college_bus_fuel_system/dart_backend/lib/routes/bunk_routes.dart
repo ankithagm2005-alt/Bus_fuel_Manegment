@@ -30,19 +30,6 @@ LEFT JOIN users u ON sb.driver_id = u.id
 LEFT JOIN buses b ON sb.bus_id = b.id
 ''';
 
-Future<double> _latestFuelRateForType(String fuelType) async {
-  final ft = fuelType.trim().toUpperCase();
-  final rateRow = await DB.queryOne(
-    'SELECT rate_per_litre FROM fuel_records WHERE UPPER(fuel_type) = :ft AND rate_per_litre > 0 ORDER BY id DESC LIMIT 1',
-    {'ft': ft},
-  );
-  final parsed = double.tryParse(rateRow?['rate_per_litre']?.toString() ?? '');
-  if (parsed != null && parsed > 0) return parsed;
-  if (ft == 'PETROL') return 102.0;
-  if (ft == 'CNG') return 85.0;
-  return 90.0;
-}
-
 Map<String, dynamic> _mapScannedBill(Map<String, dynamic> r) {
   return {
     'id': int.parse(r['id'].toString()),
@@ -58,10 +45,7 @@ Map<String, dynamic> _mapScannedBill(Map<String, dynamic> r) {
     'bus_registration': r['bus_registration']?.toString() ?? '',
     'bunk_user_id': int.parse(r['bunk_user_id'].toString()),
     'fuel_station_name': r['fuel_station_name']?.toString() ?? '',
-    'fuel_type': r['fuel_type']?.toString() ?? 'DIESEL',
     'fuel_quantity': double.tryParse(r['fuel_quantity']?.toString() ?? '0') ?? 0.0,
-    'rate_per_litre': double.tryParse(r['rate_per_litre']?.toString() ?? '0') ?? 0.0,
-    'fuel_amount': double.tryParse(r['fuel_amount']?.toString() ?? '0') ?? 0.0,
     'bill_details': r['bill_details']?.toString() ?? '',
     'status': r['status']?.toString() ?? 'SCANNED',
     'scanned_at': IstDateUtils.formatIsoUtc(r['scanned_at']),
@@ -103,14 +87,13 @@ Future<Map<String, dynamic>> _computeBunkAnalytics({
   Future<Map<String, dynamic>> bucketStats(DateTime bStart, DateTime bEnd) async {
     final p = <String, dynamic>{...baseParams, 's': _sqlDt(bStart), 'e': _sqlDt(bEnd)};
     final row = await DB.queryOne(
-      'SELECT COUNT(*) as cnt, COALESCE(SUM(sb.fuel_quantity), 0) as qty, COALESCE(SUM(sb.fuel_amount), 0) as amt '
+      'SELECT COUNT(*) as cnt, COALESCE(SUM(sb.fuel_quantity), 0) as qty '
       'FROM bunk_scanned_bills sb WHERE $bunkFilter AND sb.scanned_at >= :s AND sb.scanned_at <= :e',
       p,
     );
     return {
       'cnt': int.tryParse(row?['cnt']?.toString() ?? '0') ?? 0,
       'qty': double.parse((double.tryParse(row?['qty']?.toString() ?? '0') ?? 0.0).toStringAsFixed(2)),
-      'amt': double.parse((double.tryParse(row?['amt']?.toString() ?? '0') ?? 0.0).toStringAsFixed(2)),
     };
   }
 
@@ -126,7 +109,7 @@ Future<Map<String, dynamic>> _computeBunkAnalytics({
     startDt = DateTime.utc(monday.year, monday.month, monday.day, 0, 0, 0);
     endDt = startDt.add(const Duration(days: 6, hours: 23, minutes: 59, seconds: 59));
     rangeLabel = 'Week of ${fmtCalDate(startDt)} – ${fmtCalDate(endDt)}';
-    chartTitle = 'Day-wise Fuel Consumption & Amount';
+    chartTitle = 'Day-wise Fuel Consumption';
 
     for (var d = 0; d < 7; d++) {
       final dStart = startDt.add(Duration(days: d));
@@ -136,7 +119,6 @@ Future<Map<String, dynamic>> _computeBunkAnalytics({
         'label': '${dayAbbr[dStart.weekday]}, ${monthAbbr[dStart.month]} ${dStart.day}',
         'short_label': '${dayAbbr[dStart.weekday]} ${dStart.day}',
         'quantity': b['qty'],
-        'amount': b['amt'],
         'tickets_count': b['cnt'],
       });
     }
@@ -145,7 +127,7 @@ Future<Map<String, dynamic>> _computeBunkAnalytics({
     startDt = DateTime.utc(y, 1, 1, 0, 0, 0);
     endDt = DateTime.utc(y, 12, 31, 23, 59, 59);
     rangeLabel = 'Year $y';
-    chartTitle = 'Year-wise Fuel Consumption & Amount';
+    chartTitle = 'Year-wise Fuel Consumption';
 
     for (var yr = y - 4; yr <= y; yr++) {
       final yStart = DateTime.utc(yr, 1, 1, 0, 0, 0);
@@ -155,7 +137,6 @@ Future<Map<String, dynamic>> _computeBunkAnalytics({
         'label': 'Year $yr',
         'short_label': '$yr',
         'quantity': b['qty'],
-        'amount': b['amt'],
         'tickets_count': b['cnt'],
       });
     }
@@ -174,7 +155,7 @@ Future<Map<String, dynamic>> _computeBunkAnalytics({
     startDt = DateTime.utc(y, m, 1, 0, 0, 0);
     endDt = DateTime.utc(y, m, lastDay, 23, 59, 59);
     rangeLabel = '${monthNames[m]} $y';
-    chartTitle = 'Month-wise Fuel Consumption & Amount ($y)';
+    chartTitle = 'Month-wise Fuel Consumption ($y)';
 
     for (var mo = 1; mo <= 12; mo++) {
       final moLast = DateTime.utc(y, mo + 1, 0).day;
@@ -185,7 +166,6 @@ Future<Map<String, dynamic>> _computeBunkAnalytics({
         'label': '${monthNames[mo]} $y',
         'short_label': monthAbbr[mo],
         'quantity': b['qty'],
-        'amount': b['amt'],
         'tickets_count': b['cnt'],
       });
     }
@@ -201,55 +181,24 @@ Future<Map<String, dynamic>> _computeBunkAnalytics({
   final distinctDrivers = <int>{};
   final distinctBuses = <int>{};
   double totalQty = 0;
-  double totalAmt = 0;
   int dispensedCount = 0;
   int scannedOnlyCount = 0;
-
-  final ftMap = <String, Map<String, dynamic>>{};
 
   for (final rec in records) {
     distinctDrivers.add(rec['driver_id'] as int);
     distinctBuses.add(rec['bus_id'] as int);
     final qty = rec['fuel_quantity'] as double;
-    final amt = rec['fuel_amount'] as double;
     final st = (rec['status']?.toString() ?? '').toUpperCase();
-    final ft = (rec['fuel_type']?.toString() ?? 'DIESEL').toUpperCase();
 
     totalQty += qty;
-    totalAmt += amt;
     if (st == 'DISPENSED') {
       dispensedCount++;
     } else {
       scannedOnlyCount++;
     }
-
-    final bucket = ftMap.putIfAbsent(ft, () => {
-      'fuel_type': ft,
-      'tickets_count': 0,
-      'total_quantity': 0.0,
-      'total_amount': 0.0,
-    });
-    bucket['tickets_count'] = (bucket['tickets_count'] as int) + 1;
-    bucket['total_quantity'] = (bucket['total_quantity'] as double) + qty;
-    bucket['total_amount'] = (bucket['total_amount'] as double) + amt;
   }
 
-  final fuelTypeStats = ftMap.values.map((ft) {
-    final q = ft['total_quantity'] as double;
-    final a = ft['total_amount'] as double;
-    final share = totalQty > 0 ? (q / totalQty) * 100.0 : 0.0;
-    return {
-      'fuel_type': ft['fuel_type'],
-      'tickets_count': ft['tickets_count'],
-      'total_quantity': double.parse(q.toStringAsFixed(2)),
-      'total_amount': double.parse(a.toStringAsFixed(2)),
-      'share_percent': double.parse(share.toStringAsFixed(1)),
-    };
-  }).toList()
-    ..sort((a, b) => (b['total_quantity'] as double).compareTo(a['total_quantity'] as double));
-
   final avgQty = records.isNotEmpty ? (totalQty / records.length) : 0.0;
-  final avgRate = totalQty > 0 ? (totalAmt / totalQty) : 0.0;
 
   return {
     'period': normalizedPeriod,
@@ -262,14 +211,11 @@ Future<Map<String, dynamic>> _computeBunkAnalytics({
       'total_drivers_served': distinctDrivers.length,
       'total_tickets_scanned': records.length,
       'total_fuel_quantity': double.parse(totalQty.toStringAsFixed(2)),
-      'total_fuel_amount': double.parse(totalAmt.toStringAsFixed(2)),
       'average_quantity': double.parse(avgQty.toStringAsFixed(2)),
-      'average_rate': double.parse(avgRate.toStringAsFixed(2)),
       'buses_fueled': distinctBuses.length,
       'dispensed_count': dispensedCount,
       'scanned_only_count': scannedOnlyCount,
     },
-    'fuel_type_stats': fuelTypeStats,
     'time_series': timeSeries,
     'records': records,
   };
@@ -328,9 +274,6 @@ Router bunkRoutes() {
     }
 
     final requestedLitres = double.tryParse(row['requested_litres']?.toString() ?? '0.0') ?? 0.0;
-    final fuelType = (row['fuel_type']?.toString() ?? 'DIESEL').toUpperCase();
-    final rate = await _latestFuelRateForType(fuelType);
-    final estimatedAmount = double.parse((requestedLitres * rate).toStringAsFixed(2));
     final busNumber = row['bus_number']?.toString() ?? '';
     final busReg = row['registration_number']?.toString() ?? '';
     final driverName = row['driver_name']?.toString() ?? 'Driver';
@@ -342,14 +285,14 @@ Router bunkRoutes() {
 
     final now = IstDateUtils.nowUtc();
     final nowStr = _sqlDt(now);
-    final scanDetails = 'QR scanned for $ticketNumber • Vehicle $busNumber ($busReg) • Authorized ${requestedLitres.toStringAsFixed(2)} L $fuelType @ Rs. ${rate.toStringAsFixed(2)}/L • Odometer ${odo.toStringAsFixed(0)} km';
+    final scanDetails = 'QR scanned for $ticketNumber • Vehicle $busNumber ($busReg) • Authorized ${requestedLitres.toStringAsFixed(2)} L • Odometer ${odo.toStringAsFixed(0)} km';
 
     // Idempotent insert: UNIQUE KEY uq_bsb_ticket_id ensures duplicates are never created
     final insertRes = await DB.execute('''
       INSERT IGNORE INTO bunk_scanned_bills
-        (bill_number, ticket_id, ticket_number, driver_id, driver_name, bus_id, bus_number, bunk_user_id, fuel_station_name, fuel_type, fuel_quantity, rate_per_litre, fuel_amount, bill_details, status, scanned_at)
+        (bill_number, ticket_id, ticket_number, driver_id, driver_name, bus_id, bus_number, bunk_user_id, fuel_station_name, fuel_quantity, bill_details, status, scanned_at)
       VALUES
-        (:bn, :tid, :tn, :did, :dname, :bid, :bnum, :bkid, :stname, :ft, :qty, :rate, :amt, :det, 'SCANNED', :sa)
+        (:bn, :tid, :tn, :did, :dname, :bid, :bnum, :bkid, :stname, :qty, :det, 'SCANNED', :sa)
     ''', {
       'bn': billNumber,
       'tid': ticketId,
@@ -360,10 +303,7 @@ Router bunkRoutes() {
       'bnum': busNumber,
       'bkid': attendant.id,
       'stname': stationName,
-      'ft': fuelType,
       'qty': requestedLitres,
-      'rate': rate,
-      'amt': estimatedAmount,
       'det': scanDetails,
       'sa': nowStr,
     });
@@ -401,13 +341,10 @@ Router bunkRoutes() {
         'bus_id': busId,
         'bus_number': busNumber,
         'bus_registration': busReg,
-        'fuel_type': fuelType,
         'driver_name': driverName,
         'driver_phone': row['driver_phone'] ?? '',
         'requested_litres': requestedLitres,
         'approved_litres': requestedLitres,
-        'rate_per_litre': rate,
-        'estimated_amount': estimatedAmount,
         'fuel_station_name': stationName,
         'odometer_reading': odo,
         'dispense_status': dispenseStatus,
@@ -461,7 +398,6 @@ Router bunkRoutes() {
     final driverId = int.parse(row['driver_id'].toString());
     final driverName = row['driver_name']?.toString() ?? 'Driver';
     final busId = int.parse(row['bus_id'].toString());
-    final fuelType = (row['fuel_type']?.toString() ?? 'DIESEL').toUpperCase();
 
     if (status != 'APPROVED') {
       return errorResponse('Ticket status is $status; cannot confirm fuel dispensing.', statusCode: 400);
@@ -490,13 +426,6 @@ Router bunkRoutes() {
         statusCode: 400,
       );
     }
-
-    final suppliedRate = double.tryParse(data['rate_per_litre']?.toString() ?? '');
-    final rate = (suppliedRate != null && suppliedRate > 0) ? suppliedRate : await _latestFuelRateForType(fuelType);
-    final suppliedAmount = double.tryParse(data['fuel_amount']?.toString() ?? '');
-    final finalAmount = (suppliedAmount != null && suppliedAmount > 0)
-        ? double.parse(suppliedAmount.toStringAsFixed(2))
-        : double.parse((dispensedLitres * rate).toStringAsFixed(2));
 
     final now = IstDateUtils.nowUtc();
     final nowStr = _sqlDt(now);
@@ -532,7 +461,7 @@ Router bunkRoutes() {
     final suppliedOdo = double.tryParse(data['odometer_reading']?.toString() ?? '');
     final ticketOdo = double.tryParse(row['odometer_reading']?.toString() ?? '0.0') ?? 0.0;
     final odo = (suppliedOdo != null && suppliedOdo > 0) ? suppliedOdo : ticketOdo;
-    final finalDetails = 'Dispensed ${dispensedLitres.toStringAsFixed(2)} L $fuelType @ Rs. ${rate.toStringAsFixed(2)}/L (Total Rs. ${finalAmount.toStringAsFixed(2)}) for Ticket $ticketNumber • Vehicle $busNumber ($busReg) • Odometer ${odo.toStringAsFixed(0)} km';
+    final finalDetails = 'Dispensed ${dispensedLitres.toStringAsFixed(2)} L for Ticket $ticketNumber • Vehicle $busNumber ($busReg) • Odometer ${odo.toStringAsFixed(0)} km';
 
     if (odo > 0) {
       await DB.execute(
@@ -543,13 +472,11 @@ Router bunkRoutes() {
 
     await DB.execute('''
       INSERT INTO bunk_scanned_bills
-        (bill_number, ticket_id, ticket_number, driver_id, driver_name, bus_id, bus_number, bunk_user_id, fuel_station_name, fuel_type, fuel_quantity, rate_per_litre, fuel_amount, bill_details, status, scanned_at)
+        (bill_number, ticket_id, ticket_number, driver_id, driver_name, bus_id, bus_number, bunk_user_id, fuel_station_name, fuel_quantity, bill_details, status, scanned_at)
       VALUES
-        (:bn, :tid, :tn, :did, :dname, :bid, :bnum, :bkid, :stname, :ft, :qty, :rate, :amt, :det, 'DISPENSED', :sa)
+        (:bn, :tid, :tn, :did, :dname, :bid, :bnum, :bkid, :stname, :qty, :det, 'DISPENSED', :sa)
       ON DUPLICATE KEY UPDATE
         fuel_quantity = VALUES(fuel_quantity),
-        rate_per_litre = VALUES(rate_per_litre),
-        fuel_amount = VALUES(fuel_amount),
         bill_details = VALUES(bill_details),
         fuel_station_name = VALUES(fuel_station_name),
         bunk_user_id = VALUES(bunk_user_id),
@@ -564,10 +491,7 @@ Router bunkRoutes() {
       'bnum': busNumber,
       'bkid': attendant.id,
       'stname': stationName,
-      'ft': fuelType,
       'qty': dispensedLitres,
-      'rate': rate,
-      'amt': finalAmount,
       'det': finalDetails,
       'sa': nowStr,
     });
@@ -578,21 +502,18 @@ Router bunkRoutes() {
       action: 'BUNK_FUEL_DISPENSED',
       entityType: 'FUEL_TICKET',
       entityId: ticketId,
-      details: "Station '$stationName' (User #${attendant.id}) confirmed dispensing ${dispensedLitres}L of $fuelType (Rs. $finalAmount) for Ticket $ticketNumber (Bus #$busNumber).",
+      details: "Station '$stationName' (User #${attendant.id}) confirmed dispensing ${dispensedLitres}L for Ticket $ticketNumber (Bus #$busNumber).",
     );
 
     return jsonResponse({
-      'message': '$fuelType dispensing successfully recorded.',
+      'message': 'Fuel dispensing successfully recorded.',
       'bill_number': billNumber,
       'ticket_number': ticketNumber,
       'driver_id': driverId,
       'driver_name': driverName,
       'bus_number': busNumber,
-      'fuel_type': fuelType,
       'dispensed_litres': dispensedLitres,
       'odometer_reading': odo,
-      'rate_per_litre': rate,
-      'fuel_amount': finalAmount,
       'dispensed_at': nowStr,
       'dispensed_at_ist': IstDateUtils.formatIstDateTime(now),
       'station_name': stationName,
@@ -662,7 +583,6 @@ Router bunkRoutes() {
       generatedBy: '$stationName (${attendant.role})',
       summary: Map<String, dynamic>.from(payload['summary'] as Map),
       timeSeries: (payload['time_series'] as List).cast<Map<String, dynamic>>(),
-      fuelTypeStats: (payload['fuel_type_stats'] as List).cast<Map<String, dynamic>>(),
       records: (payload['records'] as List).cast<Map<String, dynamic>>(),
     );
 

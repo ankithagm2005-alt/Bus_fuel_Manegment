@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_client.dart';
 import '../theme/gmu_theme.dart';
-import '../utils/date_utils.dart';
 import '../widgets/full_width_table.dart';
 import '../widgets/page_header.dart';
 
@@ -141,10 +140,7 @@ class _BunkScannedBillsScreenState extends State<BunkScannedBillsScreen> {
                           _detailRow('Bus Number', '${b['bus_number'] ?? '—'}${(b['bus_registration']?.toString().isNotEmpty == true) ? ' (${b['bus_registration']})' : ''}', mono: true),
                           _detailRow('Fuel Ticket ID', b['ticket_number']?.toString() ?? '—', mono: true),
                           _detailRow('Fuel Station Name', b['fuel_station_name']?.toString() ?? '—'),
-                          _detailRow('Fuel Type', b['fuel_type']?.toString() ?? 'DIESEL'),
                           _detailRow('Fuel Quantity', '${(num.tryParse(b['fuel_quantity']?.toString() ?? '0') ?? 0).toStringAsFixed(2)} Litres', highlight: GmuColors.emerald700),
-                          _detailRow('Rate per Litre', '${IstFormatter.formatInr(num.tryParse(b['rate_per_litre']?.toString() ?? '0') ?? 0, decimals: 2)} / L'),
-                          _detailRow('Fuel Amount', IstFormatter.formatInr(num.tryParse(b['fuel_amount']?.toString() ?? '0') ?? 0, decimals: 2), highlight: GmuColors.maroon),
                           _detailRow('Scanned Date & Time', b['scanned_at_ist']?.toString() ?? '—', mono: true),
                         ],
                       ),
@@ -225,7 +221,6 @@ class _BunkScannedBillsScreenState extends State<BunkScannedBillsScreen> {
         b['ticket_number'],
         b['bill_number'],
         b['fuel_station_name'],
-        b['fuel_type'],
         b['status'],
       ].map((e) => (e ?? '').toString().toLowerCase()).join(' ');
       return hay.contains(q);
@@ -275,7 +270,7 @@ class _BunkScannedBillsScreenState extends State<BunkScannedBillsScreen> {
                   onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                     prefixIcon: Icon(Icons.search, size: 18, color: GmuColors.slate400),
-                    hintText: 'Search by Driver Name, Driver ID, Bus Number, Ticket ID, or Fuel Type...',
+                    hintText: 'Search by Driver Name, Driver ID, Bus Number, or Ticket ID...',
                     isDense: true,
                   ),
                 ),
@@ -324,15 +319,11 @@ class _BunkScannedBillsScreenState extends State<BunkScannedBillsScreen> {
                           DataColumn(label: Text('FUEL TICKET ID', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
                           DataColumn(label: Text('FUEL STATION NAME', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
                           DataColumn(label: Text('FUEL QUANTITY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)), numeric: true),
-                          DataColumn(label: Text('FUEL AMOUNT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)), numeric: true),
-                          DataColumn(label: Text('FUEL TYPE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
                           DataColumn(label: Text('SCANNED DATE & TIME', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800))),
                           DataColumn(label: Text('BILL DETAILS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)), numeric: true),
                         ],
                         rows: filtered.map((b) {
                           final qty = num.tryParse(b['fuel_quantity']?.toString() ?? '0') ?? 0;
-                          final amt = num.tryParse(b['fuel_amount']?.toString() ?? '0') ?? 0;
-                          final fuelType = (b['fuel_type']?.toString() ?? 'DIESEL').toUpperCase();
                           return DataRow(
                             cells: [
                               DataCell(Text(b['driver_name']?.toString() ?? '—', style: const TextStyle(fontWeight: FontWeight.w600))),
@@ -341,24 +332,6 @@ class _BunkScannedBillsScreenState extends State<BunkScannedBillsScreen> {
                               DataCell(Text(b['ticket_number']?.toString() ?? '—', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, color: GmuColors.maroon))),
                               DataCell(Text(b['fuel_station_name']?.toString() ?? '—')),
                               DataCell(Text('${qty.toStringAsFixed(2)} L', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.bold, color: GmuColors.emerald700))),
-                              DataCell(Text(IstFormatter.formatInr(amt, decimals: 2), style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.bold, color: GmuColors.slate900))),
-                              DataCell(
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: fuelType == 'PETROL' ? GmuColors.amber50 : GmuColors.blue50,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    fuelType,
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: fuelType == 'PETROL' ? GmuColors.amber800 : GmuColors.blue800,
-                                    ),
-                                  ),
-                                ),
-                              ),
                               DataCell(Text(b['scanned_at_ist']?.toString() ?? '—', style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: GmuColors.slate500))),
                               DataCell(
                                 OutlinedButton.icon(

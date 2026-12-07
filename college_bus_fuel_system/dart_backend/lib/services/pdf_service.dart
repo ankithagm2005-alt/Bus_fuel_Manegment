@@ -390,7 +390,6 @@ class PdfReportService {
     required String generatedBy,
     required Map<String, dynamic> summary,
     required List<Map<String, dynamic>> timeSeries,
-    required List<Map<String, dynamic>> fuelTypeStats,
     required List<Map<String, dynamic>> records,
   }) async {
     final pdf = pw.Document();
@@ -400,7 +399,6 @@ class PdfReportService {
         '${IstDateUtils.formatIstDate(nowIst)} ${IstDateUtils.formatIstTime(nowIst, withSeconds: true)} IST';
 
     final maroon = PdfColor.fromHex('#541019');
-    final goldAccent = PdfColor.fromHex('#B45309');
     final slateDark = PdfColor.fromHex('#0F172A');
     final slateText = PdfColor.fromHex('#1E293B');
     final slateMuted = PdfColor.fromHex('#475569');
@@ -577,8 +575,6 @@ class PdfReportService {
           final driversServed = (summary['total_drivers_served'] as num?)?.toInt() ?? 0;
           final ticketsScanned = (summary['total_tickets_scanned'] as num?)?.toInt() ?? 0;
           final totalQty = (summary['total_fuel_quantity'] as num?)?.toDouble() ?? 0.0;
-          final totalAmt = (summary['total_fuel_amount'] as num?)?.toDouble() ?? 0.0;
-          final avgRate = (summary['average_rate'] as num?)?.toDouble() ?? 0.0;
           final avgQty = (summary['average_quantity'] as num?)?.toDouble() ?? 0.0;
           final busesFueled = (summary['buses_fueled'] as num?)?.toInt() ?? 0;
 
@@ -611,8 +607,6 @@ class PdfReportService {
                 pw.Expanded(child: metricCard('TICKETS SCANNED', '$ticketsScanned Tickets', 'Unique QR transactions', rowAlt)),
                 pw.SizedBox(width: 8),
                 pw.Expanded(child: metricCard('TOTAL FUEL QUANTITY', '${_fmtNum(totalQty, decimals: 2)} L', 'Avg ${avgQty.toStringAsFixed(1)} L / ticket', emeraldBg)),
-                pw.SizedBox(width: 8),
-                pw.Expanded(child: metricCard('TOTAL FUEL AMOUNT', 'Rs. ${_fmtNum(totalAmt)}', 'Avg Rs. ${avgRate.toStringAsFixed(2)} / L', emeraldBg)),
               ],
             ),
             pw.SizedBox(height: 12),
@@ -629,15 +623,6 @@ class PdfReportService {
                   barColor: maroon,
                   series: timeSeries,
                   valueExtractor: (e) => (e['quantity'] as num?)?.toDouble() ?? 0.0,
-                  valueFormatter: (v) => v >= 1000 ? '${(v / 1000).toStringAsFixed(1)}k' : v.toStringAsFixed(0),
-                ),
-                pw.SizedBox(width: 10),
-                buildBarChartCard(
-                  title: 'Fuel Amount (Rs.)',
-                  unitLabel: 'Amount (INR)',
-                  barColor: goldAccent,
-                  series: timeSeries,
-                  valueExtractor: (e) => (e['amount'] as num?)?.toDouble() ?? 0.0,
                   valueFormatter: (v) => v >= 1000 ? '${(v / 1000).toStringAsFixed(1)}k' : v.toStringAsFixed(0),
                 ),
               ],
@@ -681,9 +666,7 @@ class PdfReportService {
                   'Driver Name',
                   'Driver ID',
                   'Bus #',
-                  'Fuel',
                   'Quantity',
-                  'Amount',
                   'Status',
                 ],
                 data: records.map((r) {
@@ -694,23 +677,19 @@ class PdfReportService {
                     r['driver_name']?.toString() ?? '-',
                     '#${r['driver_id'] ?? '-'}',
                     r['bus_number']?.toString() ?? '-',
-                    r['fuel_type']?.toString() ?? 'DIESEL',
                     '${_fmtNum((r['fuel_quantity'] as num?) ?? 0, decimals: 2)} L',
-                    'Rs. ${_fmtNum((r['fuel_amount'] as num?) ?? 0)}',
                     r['status']?.toString() ?? 'SCANNED',
                   ];
                 }).toList(),
                 columnWidths: {
-                  0: const pw.FlexColumnWidth(1.45),
-                  1: const pw.FlexColumnWidth(1.1),
-                  2: const pw.FlexColumnWidth(1.1),
-                  3: const pw.FlexColumnWidth(1.3),
-                  4: const pw.FlexColumnWidth(0.65),
-                  5: const pw.FlexColumnWidth(0.75),
-                  6: const pw.FlexColumnWidth(0.7),
-                  7: const pw.FlexColumnWidth(0.85),
-                  8: const pw.FlexColumnWidth(1.05),
-                  9: const pw.FlexColumnWidth(0.85),
+                  0: const pw.FlexColumnWidth(1.55),
+                  1: const pw.FlexColumnWidth(1.15),
+                  2: const pw.FlexColumnWidth(1.15),
+                  3: const pw.FlexColumnWidth(1.4),
+                  4: const pw.FlexColumnWidth(0.75),
+                  5: const pw.FlexColumnWidth(0.85),
+                  6: const pw.FlexColumnWidth(0.95),
+                  7: const pw.FlexColumnWidth(0.95),
                 },
                 border: pw.TableBorder.all(color: borderGrey, width: 0.5),
                 headerStyle: pw.TextStyle(fontSize: 7.2, fontWeight: pw.FontWeight.bold, color: PdfColors.white),
@@ -727,10 +706,8 @@ class PdfReportService {
                   3: pw.Alignment.centerLeft,
                   4: pw.Alignment.center,
                   5: pw.Alignment.centerLeft,
-                  6: pw.Alignment.center,
-                  7: pw.Alignment.centerRight,
-                  8: pw.Alignment.centerRight,
-                  9: pw.Alignment.center,
+                  6: pw.Alignment.centerRight,
+                  7: pw.Alignment.center,
                 },
                 cellAlignments: {
                   0: pw.Alignment.centerLeft,
@@ -739,10 +716,8 @@ class PdfReportService {
                   3: pw.Alignment.centerLeft,
                   4: pw.Alignment.center,
                   5: pw.Alignment.centerLeft,
-                  6: pw.Alignment.center,
-                  7: pw.Alignment.centerRight,
-                  8: pw.Alignment.centerRight,
-                  9: pw.Alignment.center,
+                  6: pw.Alignment.centerRight,
+                  7: pw.Alignment.center,
                 },
               ),
             );

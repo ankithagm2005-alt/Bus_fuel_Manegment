@@ -89,35 +89,29 @@ class _BunkAnalyticsScreenState extends State<BunkAnalyticsScreen> {
     final records = (_data?['records'] as List?)?.cast<Map<String, dynamic>>() ?? [];
 
     final qtyItems = <BarChartItem>[];
-    final amtItems = <BarChartItem>[];
     for (final item in rawSeries) {
       final shortL = (item['short_label'] ?? item['label'] ?? '').toString();
       final fullL = (item['label'] ?? item['short_label'] ?? '').toString();
       final qty = double.tryParse((item['quantity'] ?? 0).toString()) ?? 0.0;
-      final amt = double.tryParse((item['amount'] ?? 0).toString()) ?? 0.0;
       qtyItems.add(BarChartItem(shortLabel: shortL, fullLabel: fullL, value: qty));
-      amtItems.add(BarChartItem(shortLabel: shortL, fullLabel: fullL, value: amt));
     }
 
     final driversServed = int.tryParse((summary['total_drivers_served'] ?? 0).toString()) ?? 0;
     final ticketsScanned = int.tryParse((summary['total_tickets_scanned'] ?? 0).toString()) ?? 0;
     final totalQty = num.tryParse((summary['total_fuel_quantity'] ?? 0).toString()) ?? 0;
-    final totalAmt = num.tryParse((summary['total_fuel_amount'] ?? 0).toString()) ?? 0;
     final avgQty = num.tryParse((summary['average_quantity'] ?? 0).toString()) ?? 0;
-    final avgRate = num.tryParse((summary['average_rate'] ?? 0).toString()) ?? 0;
     final busesFueled = int.tryParse((summary['buses_fueled'] ?? 0).toString()) ?? 0;
     final dispensedCount = int.tryParse((summary['dispensed_count'] ?? 0).toString()) ?? 0;
     final scannedOnlyCount = int.tryParse((summary['scanned_only_count'] ?? 0).toString()) ?? 0;
 
-    final isWide = MediaQuery.of(context).size.width >= 900;
-    final chartTitle = _data?['chart_title']?.toString() ?? 'Fuel Consumption & Amount';
+    final chartTitle = _data?['chart_title']?.toString() ?? 'Fuel Consumption';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PageHeader(
           title: 'Analytics & Reports',
-          subtitle: 'Real-time Fuel Station dispensing analytics, fuel type breakdown, and PDF reports',
+          subtitle: 'Real-time Fuel Station dispensing analytics and PDF reports',
           onBack: widget.onBack,
           leadingIcon: Container(
             width: 38,
@@ -214,10 +208,10 @@ class _BunkAnalyticsScreenState extends State<BunkAnalyticsScreen> {
         if (_loading)
           const SizedBox(height: 260, child: Center(child: CircularProgressIndicator(color: GmuColors.maroon)))
         else ...[
-          // Primary 4 KPI StatCards
+          // Primary 3 KPI StatCards
           LayoutBuilder(
             builder: (context, constraints) {
-              final cols = constraints.maxWidth >= 820 ? 4 : 2;
+              final cols = constraints.maxWidth >= 720 ? 3 : 1;
               const gap = 12.0;
               final w = (constraints.maxWidth - gap * (cols - 1)) / cols;
               return Wrap(
@@ -227,14 +221,13 @@ class _BunkAnalyticsScreenState extends State<BunkAnalyticsScreen> {
                   SizedBox(width: w, child: StatCard(title: 'Drivers Served', value: '$driversServed Drivers', subtitle: '$busesFueled distinct buses fueled', icon: Icons.people_outline, color: 'blue')),
                   SizedBox(width: w, child: StatCard(title: 'Fuel Tickets Scanned', value: '$ticketsScanned Tickets', subtitle: '$dispensedCount dispensed • $scannedOnlyCount scanned', icon: Icons.qr_code_scanner, color: 'indigo')),
                   SizedBox(width: w, child: StatCard(title: 'Total Fuel Quantity', value: '${IstFormatter.formatNumber(totalQty, decimals: 2)} L', subtitle: 'Avg ${avgQty.toStringAsFixed(1)} L / ticket', icon: Icons.local_gas_station, color: 'emerald')),
-                  SizedBox(width: w, child: StatCard(title: 'Total Fuel Amount', value: IstFormatter.formatInr(totalAmt, decimals: 2), subtitle: 'Avg ₹${avgRate.toStringAsFixed(2)} / L', icon: Icons.currency_rupee, color: 'amber')),
                 ],
               );
             },
           ),
           const SizedBox(height: 18),
 
-          // Visualizations (Bar Charts)
+          // Visualizations (Bar Chart)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: Text(
@@ -242,55 +235,14 @@ class _BunkAnalyticsScreenState extends State<BunkAnalyticsScreen> {
               style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: GmuColors.slate500, letterSpacing: 0.6),
             ),
           ),
-          if (isWide)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: GmuBarChartCard(
-                    title: 'Fuel Consumption (Litres)',
-                    badgeText: '${_period.toUpperCase()} VOLUME',
-                    barColor: GmuColors.maroon,
-                    items: qtyItems,
-                    yAxisFormatter: (v) => '${v.toStringAsFixed(0)} L',
-                    tooltipFormatter: (v) => '${v.toStringAsFixed(2)} L',
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: GmuBarChartCard(
-                    title: 'Fuel Amount (₹)',
-                    badgeText: '${_period.toUpperCase()} AMOUNT',
-                    barColor: GmuColors.amber800,
-                    items: amtItems,
-                    yAxisFormatter: (v) => '₹${v >= 1000 ? '${(v / 1000).toStringAsFixed(1)}k' : v.toStringAsFixed(0)}',
-                    tooltipFormatter: (v) => IstFormatter.formatInr(v, decimals: 2),
-                  ),
-                ),
-              ],
-            )
-          else
-            Column(
-              children: [
-                GmuBarChartCard(
-                  title: 'Fuel Consumption (Litres)',
-                  badgeText: '${_period.toUpperCase()} VOLUME',
-                  barColor: GmuColors.maroon,
-                  items: qtyItems,
-                  yAxisFormatter: (v) => '${v.toStringAsFixed(0)} L',
-                  tooltipFormatter: (v) => '${v.toStringAsFixed(2)} L',
-                ),
-                const SizedBox(height: 14),
-                GmuBarChartCard(
-                  title: 'Fuel Amount (₹)',
-                  badgeText: '${_period.toUpperCase()} AMOUNT',
-                  barColor: GmuColors.amber800,
-                  items: amtItems,
-                  yAxisFormatter: (v) => '₹${v >= 1000 ? '${(v / 1000).toStringAsFixed(1)}k' : v.toStringAsFixed(0)}',
-                  tooltipFormatter: (v) => IstFormatter.formatInr(v, decimals: 2),
-                ),
-              ],
-            ),
+          GmuBarChartCard(
+            title: 'Fuel Consumption (Litres)',
+            badgeText: '${_period.toUpperCase()} VOLUME',
+            barColor: GmuColors.maroon,
+            items: qtyItems,
+            yAxisFormatter: (v) => '${v.toStringAsFixed(0)} L',
+            tooltipFormatter: (v) => '${v.toStringAsFixed(2)} L',
+          ),
           const SizedBox(height: 18),
 
           // Period Records Summary Table
@@ -322,22 +274,17 @@ class _BunkAnalyticsScreenState extends State<BunkAnalyticsScreen> {
                         DataColumn(label: Text('TICKET ID')),
                         DataColumn(label: Text('DRIVER')),
                         DataColumn(label: Text('BUS #')),
-                        DataColumn(label: Text('FUEL TYPE')),
                         DataColumn(label: Text('QUANTITY'), numeric: true),
-                        DataColumn(label: Text('AMOUNT'), numeric: true),
                       ],
                       rows: records.map((r) {
                         final q = num.tryParse(r['fuel_quantity']?.toString() ?? '0') ?? 0;
-                        final a = num.tryParse(r['fuel_amount']?.toString() ?? '0') ?? 0;
                         return DataRow(
                           cells: [
                             DataCell(Text(r['scanned_at_ist']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: GmuColors.slate500))),
                             DataCell(Text(r['ticket_number']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, color: GmuColors.maroon))),
                             DataCell(Text('${r['driver_name']} (#${r['driver_id']})')),
                             DataCell(Text(r['bus_number']?.toString() ?? '', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600))),
-                            DataCell(Text(r['fuel_type']?.toString() ?? 'DIESEL')),
                             DataCell(Text('${q.toStringAsFixed(2)} L', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, color: GmuColors.emerald700))),
-                            DataCell(Text(IstFormatter.formatInr(a, decimals: 2), style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700))),
                           ],
                         );
                       }).toList(),

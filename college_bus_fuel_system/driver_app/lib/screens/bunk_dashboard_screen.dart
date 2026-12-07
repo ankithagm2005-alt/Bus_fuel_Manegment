@@ -384,7 +384,6 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                   _receiptRow('Ticket Number:', c['ticket_number']?.toString() ?? ''),
                   _receiptRow('Driver:', '${c['driver_name'] ?? ''} (#${c['driver_id'] ?? ''})'),
                   _receiptRow('Bus Identifier:', c['bus_number']?.toString() ?? ''),
-                  _receiptRow('Fuel Type:', c['fuel_type']?.toString() ?? 'DIESEL'),
                   _receiptRow('Fuel Supplied:', '${c['dispensed_litres']} Litres', highlight: GmuColors.emerald700),
                   _receiptRow('Dispense Time:', c['dispensed_at_ist']?.toString() ?? ''),
                   _receiptRow('Recorded Station:', c['station_name']?.toString() ?? ''),
@@ -668,7 +667,7 @@ class _BunkDashboardScreenState extends State<BunkDashboardScreen> {
                       children: [
                         _infoTile(w, 'BUS NUMBER & REG', '${t['bus_number']}', sub: t['bus_registration']?.toString() ?? ''),
                         _infoTile(w, 'ASSIGNED DRIVER', '${t['driver_name']} (ID #${t['driver_id']})', sub: t['driver_phone']?.toString() ?? 'Verified driver'),
-                        _infoTile(w, 'APPROVED MAX FUEL', '${t['approved_litres']} Litres', sub: 'Fuel Type: ${t['fuel_type']}', highlight: GmuColors.emerald700),
+                        _infoTile(w, 'APPROVED MAX FUEL', '${t['approved_litres']} Litres', highlight: GmuColors.emerald700),
                         _infoTile(w, 'QR TOKEN VALIDITY', 'Valid & Active', sub: t['qr_expires_at_ist']?.toString() ?? ''),
                       ],
                     );
