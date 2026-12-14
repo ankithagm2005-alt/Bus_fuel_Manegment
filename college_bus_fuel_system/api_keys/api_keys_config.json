@@ -1,0 +1,45 @@
+{
+  "project": "GM University - Bus Fuel Management System",
+  "hosted_urls": {
+    "frontend_vercel": "https://gmu-bus-fuel.vercel.app",
+    "backend_render": "https://bus-fuel-manegment.onrender.com",
+    "health_check": "https://bus-fuel-manegment.onrender.com/api/health",
+    "local_web": "http://localhost:3000",
+    "local_api": "http://127.0.0.1:5000"
+  },
+  "external_third_party_api_keys": [],
+  "server_environment_keys": {
+    "JWT_SECRET_KEY": "<configured-in-render-and-local-.env>",
+    "SECRET_KEY": "<configured-in-render-and-local-.env>",
+    "MYSQL_HOST": "gateway01.ap-northeast-1.prod.aws.tidbcloud.com",
+    "MYSQL_PORT": "4000",
+    "MYSQL_USER": "3GTfkRkw5Zb38ky.root",
+    "MYSQL_PASSWORD": "<configured-in-render-and-local-.env>",
+    "MYSQL_DATABASE": "gmu_fuel_management",
+    "MYSQL_SSL": "true",
+    "PORT": "5000",
+    "UPLOAD_FOLDER": "uploads/bills"
+  },
+  "client_storage_keys": {
+    "auth_jwt_token_key": "college_fuel_token",
+    "custom_server_url_key": "gmu_server_url"
+  },
+  "backend_api_routes_folder": "college_bus_fuel_system/dart_backend/lib/api/",
+  "api_endpoints": {
+    "health": "/api/health",
+    "auth": "/api/auth",
+    "tickets": "/api/tickets",
+    "bunk": "/api/bunk",
+    "fuel": "/api/fuel",
+    "approvals": "/api/approvals",
+    "buses": "/api/buses",
+    "drivers": "/api/drivers",
+    "users": "/api/users",
+    "bills": "/api/bills",
+    "analytics": "/api/analytics",
+    "reports": "/api/reports",
+    "audit_logs": "/api/audit-logs",
+    "student": "/api/student",
+    "schedules": "/api/schedules"
+  }
+}

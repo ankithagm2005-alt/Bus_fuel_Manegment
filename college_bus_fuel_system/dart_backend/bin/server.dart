@@ -2,27 +2,12 @@ import 'dart:io';
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
 import 'package:shelf_cors_headers/shelf_cors_headers.dart';
-import 'package:shelf_router/shelf_router.dart';
 import 'package:shelf_static/shelf_static.dart';
+import '../lib/api/api_router.dart';
 import '../lib/config.dart';
 import '../lib/db.dart';
 import '../lib/middleware/auth_middleware.dart';
-import '../lib/routes/analytics_routes.dart';
-import '../lib/routes/approval_routes.dart';
-import '../lib/routes/audit_routes.dart';
-import '../lib/routes/auth_routes.dart';
-import '../lib/routes/bill_routes.dart';
-import '../lib/routes/bunk_routes.dart';
-import '../lib/routes/bus_routes.dart';
-import '../lib/routes/driver_routes.dart';
-import '../lib/routes/fuel_routes.dart';
-import '../lib/routes/report_routes.dart';
-import '../lib/routes/schedule_routes.dart';
-import '../lib/routes/student_routes.dart';
-import '../lib/routes/ticket_routes.dart';
-import '../lib/routes/user_routes.dart';
 import '../lib/services/student_schema_service.dart';
-import '../lib/utils/response_utils.dart';
 
 void main(List<String> args) async {
   // 1. Load configuration
@@ -32,36 +17,8 @@ void main(List<String> args) async {
   await DB.init();
   await StudentSchemaService.ensureInitialized();
 
-  // 3. Assemble API router
-  final app = Router();
-
-  // Health check endpoint
-  app.get('/api/health', (Request request) async {
-    final adminRow = await DB.queryOne("SELECT COUNT(*) as cnt FROM users WHERE role = 'ADMIN' AND is_active = 1");
-    final adminCount = int.tryParse(adminRow?['cnt']?.toString() ?? '0') ?? 0;
-    return jsonResponse({
-      'status': 'healthy',
-      'service': 'College Bus Fuel Management System API (Dart Shelf)',
-      'engine': 'Dart 3.13.5 (Shelf)',
-      'needs_initial_setup': adminCount == 0,
-    });
-  });
-
-  // Mount API Blueprints
-  app.mount('/api/auth', authRoutes());
-  app.mount('/api/tickets', ticketRoutes());
-  app.mount('/api/bunk', bunkRoutes());
-  app.mount('/api/fuel', fuelRoutes());
-  app.mount('/api/approvals', approvalRoutes());
-  app.mount('/api/buses', busRoutes());
-  app.mount('/api/drivers', driverRoutes());
-  app.mount('/api/users', userRoutes());
-  app.mount('/api/bills', billRoutes());
-  app.mount('/api/analytics', analyticsRoutes());
-  app.mount('/api/reports', reportRoutes());
-  app.mount('/api/audit-logs', auditRoutes());
-  app.mount('/api/student', studentRoutes());
-  app.mount('/api/schedules', scheduleRoutes());
+  // 3. Assemble unified API router from lib/api/
+  final app = createApiRouter();
 
   // Static serving for Flutter Web Frontend & Driver App
   final baseDir = Directory.current.path;

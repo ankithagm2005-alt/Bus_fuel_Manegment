@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://bus-fuel-manegment.onrender.com/api/$1"
+    }
+  ]
+}

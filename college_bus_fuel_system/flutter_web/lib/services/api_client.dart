@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../api/api_config.dart';
 import 'web_browser_stub.dart' if (dart.library.js_interop) 'web_browser_impl.dart';
 
 class ApiException implements Exception {
@@ -23,8 +24,8 @@ class ApiException implements Exception {
 
 class ApiClient {
   static const String defaultHotspotUrl = 'http://10.212.228.37:5000';
-  static const String _tokenKey = 'college_fuel_token';
-  static const String _serverUrlKey = 'gmu_server_url';
+  static const String _tokenKey = ApiConfig.tokenStorageKey;
+  static const String _serverUrlKey = ApiConfig.serverUrlStorageKey;
 
   static String? _cachedToken;
   static String _customServerUrl = '';

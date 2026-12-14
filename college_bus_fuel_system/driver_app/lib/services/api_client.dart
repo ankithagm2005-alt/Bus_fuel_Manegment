@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../api/api_config.dart';
 
 class ApiException implements Exception {
   final int statusCode;
@@ -23,10 +24,10 @@ class ApiException implements Exception {
 }
 
 class ApiClient {
-  static const String defaultEmulatorUrl = 'http://10.0.2.2:5000';
+  static const String defaultEmulatorUrl = ApiConfig.androidEmulatorApiUrl;
   static const String defaultHotspotUrl = 'http://10.212.228.37:5000';
-  static const String _tokenKey = 'college_fuel_token';
-  static const String _serverUrlKey = 'gmu_server_url';
+  static const String _tokenKey = ApiConfig.tokenStorageKey;
+  static const String _serverUrlKey = ApiConfig.serverUrlStorageKey;
 
   static String? _cachedToken;
   static String _customServerUrl = '';
